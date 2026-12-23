@@ -7,7 +7,7 @@ import struct
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-MAGIC = b"SideRelayBackup1"
+MAGIC = b"TailscaleRelayBackup1"
 FRAME = 4 * 1024 * 1024
 OVERHEAD = 28
 
@@ -34,7 +34,7 @@ def encrypt(source, target, password):
 
 
 def decrypt(source, target, password):
-    invalid = "This file is incomplete or is not a SideRelay backup."
+    invalid = "This file is incomplete or is not a TailscaleRelay backup."
     header = source.read(len(MAGIC) + 16)
     if len(header) != len(MAGIC) + 16 or not header.startswith(MAGIC):
         raise ValueError(invalid)

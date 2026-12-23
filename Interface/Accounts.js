@@ -108,7 +108,7 @@
             } catch (error) {
                 if (!dialog.open) return;
                 notice.textContent = error.http === 404
-                    ? "Restart SideRelay to load App ID management."
+                    ? "Restart TailscaleRelay to load App ID management."
                     : messageErreur(error.message, "Could not check App IDs with Apple.");
                 if (typeErreur(error.message) === "apple-account" && account) {
                     const link = node("a", "Reconnect Apple Account");
@@ -135,7 +135,7 @@
         auto.addEventListener("change", event => {
             if (!event.isTrusted) return;
             const enabled = auto.checked;
-            if (enabled && !window.confirm("Automatically remove unused App IDs after SideRelay verifies all paired devices? Apple may count removed App IDs until expiry.")) {
+            if (enabled && !window.confirm("Automatically remove unused App IDs after TailscaleRelay verifies all paired devices? Apple may count removed App IDs until expiry.")) {
                 auto.checked = false;
                 return;
             }

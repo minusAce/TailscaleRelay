@@ -26,7 +26,7 @@ def read_secret(path):
     with os.fdopen(fd, "rb") as stream:
         mode = os.fstat(stream.fileno()).st_mode
         if not stat.S_ISREG(mode) or mode & 0o077:
-            raise ValueError("SideRelay secrets must be private files (mode 0600).")
+            raise ValueError("TailscaleRelay secrets must be private files (mode 0600).")
         return stream.read(256)
 
 
@@ -78,7 +78,7 @@ def account_reader(connection, key_path=None):
 
 
 def account_lookup(key, name):
-    return hmac.digest(key, b"SideRelay Apple Account lookup\0" + name.encode(), "sha256").hex()
+    return hmac.digest(key, b"TailscaleRelay Apple Account lookup\0" + name.encode(), "sha256").hex()
 
 
 def migrate_apple_sessions(database, key_text):
@@ -136,15 +136,15 @@ def migrate_apple_sessions(database, key_text):
         connection.execute(f"PRAGMA user_version = {ACCOUNT_SCHEMA}")
         if connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
             connection.execute("PRAGMA user_version = 0")
-            raise ValueError("SideRelay could not finish cleaning old Apple session data.")
+            raise ValueError("TailscaleRelay could not finish cleaning old Apple session data.")
 
 
 def prepare(data, directory):
     directory.mkdir(mode=0o700, exist_ok=True)
     if directory.is_symlink() or directory.stat().st_mode & 0o077:
-        raise ValueError("SideRelay's secrets directory must have mode 0700.")
+        raise ValueError("TailscaleRelay's secrets directory must have mode 0700.")
     if directory.resolve().is_relative_to(data.resolve()):
-        raise ValueError("SideRelay needs separate data and secret directories.")
+        raise ValueError("TailscaleRelay needs separate data and secret directories.")
     path, legacy = directory / "service-key", data / "secret-key"
     database = data / "siderelay.db"
     old = read_secret(legacy) if legacy.exists() or legacy.is_symlink() else None
@@ -153,14 +153,14 @@ def prepare(data, directory):
     elif old is not None:
         key = create_secret(path, old)
     elif database.exists():
-        raise ValueError("SideRelay's service key is missing. Restore its secrets volume.")
+        raise ValueError("TailscaleRelay's service key is missing. Restore its secrets volume.")
     else:
         key = create_secret(path, secrets.token_hex(32).encode("ascii"))
     if not re.fullmatch(rb"[0-9a-f]{64}", key) or key == b"0" * 64:
-        raise ValueError("SideRelay's service key is invalid.")
+        raise ValueError("TailscaleRelay's service key is invalid.")
     if old is not None:
         if not hmac.compare_digest(old, key):
-            raise ValueError("SideRelay found two different service keys.")
+            raise ValueError("TailscaleRelay found two different service keys.")
         # Make the new directory entry durable before removing the old one.
         sync_directory(directory)
         legacy.unlink()
@@ -168,7 +168,7 @@ def prepare(data, directory):
     migrate_apple_sessions(database, key)
     password = create_secret(directory / "portal-password", secrets.token_urlsafe(32).encode("ascii"))
     if not re.fullmatch(rb"[A-Za-z0-9_-]{43}", password):
-        raise ValueError("SideRelay's portal access key is invalid.")
+        raise ValueError("TailscaleRelay's portal access key is invalid.")
     return path, PortalAccess(password)
 
 

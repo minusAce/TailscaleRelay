@@ -16,7 +16,7 @@ def token(key_path=None):
         mode = os.fstat(stream.fileno()).st_mode
         key = stream.read(65) if stat.S_ISREG(mode) and not mode & 0o077 else b""
     if not re.fullmatch(rb"[0-9a-fA-F]{64}", key):
-        raise ValueError("The SideRelay engine credential is unavailable.")
+        raise ValueError("The TailscaleRelay engine credential is unavailable.")
     return hmac.digest(key, b"SideRelay local engine v1", "sha256").hex()
 
 

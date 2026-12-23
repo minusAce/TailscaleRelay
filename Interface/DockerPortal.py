@@ -1,4 +1,4 @@
-"""Serve the shared SideRelay screens and the local signing engine in Docker."""
+"""Serve the shared TailscaleRelay screens and the local signing engine in Docker."""
 
 import base64
 from collections import Counter
@@ -48,7 +48,7 @@ HEAD = b"".join(
     f'<link rel="stylesheet" href="{PREFIX}assets/{name}">'.encode() for name in ("App.css", "Web.css")
 )
 # The shared scripts change the server-rendered DOM. Leptos must attach its handlers
-# to the original markup before these scripts render SideRelay's controls.
+# to the original markup before these scripts render TailscaleRelay's controls.
 HYDRATE = b"mod.hydrate();"
 LOAD_INTERFACE = HYDRATE + b"(async()=>{" + b"".join(
     f'await import("{PREFIX}assets/{name}.js");'.encode() for name in SCRIPTS
@@ -229,7 +229,7 @@ def inbox_settings(action, data):
         if not (folder == default.resolve() or DATA.resolve() in folder.parents):
             raise ValueError(f"Choose a folder inside {DATA} or the default IPA Inbox.")
         if not folder.is_dir() or not os.access(folder, os.R_OK | os.X_OK):
-            raise ValueError("SideRelay can’t read this folder. Check the container path and permissions.")
+            raise ValueError("TailscaleRelay can’t read this folder. Check the container path and permissions.")
         if folder == default.resolve():
             preference.unlink(missing_ok=True)
         else:
@@ -323,6 +323,27 @@ def install_device_versions():
     return versions
 
 
+
+def test_anisette(data):
+    import time, urllib.error, urllib.request
+    raw = str(data.get("url") or "").strip()
+    parsed = urlsplit(raw)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return {"ok": False, "error": "Enter a valid http:// or https:// URL."}
+    start = time.monotonic()
+    req = urllib.request.Request(raw, method="GET", headers={"User-Agent": "TailscaleRelay"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            ms = int((time.monotonic() - start) * 1000)
+            return {"ok": True, "status": resp.status, "latencyMs": ms}
+    except urllib.error.HTTPError as exc:
+        ms = int((time.monotonic() - start) * 1000)
+        # Anisette servers often return 400/404 on bare GET / while still reachable.
+        return {"ok": exc.code < 500, "status": exc.code, "latencyMs": ms}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:180]}
+
+
 def bridge(data):
     action = data.get("action")
     if action in ("portal", "connection", "restartSetup", "setupStep", "setupFirstApp", "setupResetFirstApp",
@@ -330,6 +351,8 @@ def bridge(data):
         return setup(action, data)
     if action in ("ipaInboxSettings", "selectIPAInbox", "resetIPAInbox"):
         return inbox_settings(action, data)
+    if action == "testAnisette":
+        return test_anisette(data)
     if action == "deviceDiscovery":
         return device_discovery()
     if action == "installDeviceVersions":
@@ -369,7 +392,7 @@ def bridge(data):
     commands = {"activity": "activity", "clearActivity": "clear-activity"}
     if isinstance(action, str) and action in commands:
         return cli(commands[action])
-    raise ValueError("Unknown SideRelay action.")
+    raise ValueError("Unknown TailscaleRelay action.")
 
 class Portal(BaseHTTPRequestHandler):
     def setup(self):
@@ -426,9 +449,9 @@ class Portal(BaseHTTPRequestHandler):
                        else "That access key is incorrect.")
         feedback = f'<p role="alert">{message}</p>' if message else ""
         body = b'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">' + HEAD + f"""
-            <title>Sign In to SideRelay</title></head><body class="sr-portal-login">
+            <title>Sign In to TailscaleRelay</title></head><body class="sr-portal-login">
             <main class="card">
-                <h1>Sign In to SideRelay</h1>
+                <h1>Sign In to TailscaleRelay</h1>
                 <p>Enter the portal access key for this Docker instance.</p>
                 <form method="post" action="{PREFIX}login">
                     <label for="portal-key">Portal Access Key</label>
@@ -531,7 +554,7 @@ class Portal(BaseHTTPRequestHandler):
                     body = response.read(8 * BUFFER + 1)
                     if len(body) > 8 * BUFFER:
                         raise ValueError("Portal page is too large.")
-                    body = re.sub(br"<title>[^<]*</title>", b"<title>SideRelay</title>", body, count=1)
+                    body = re.sub(br"<title>[^<]*</title>", b"<title>TailscaleRelay</title>", body, count=1)
                     body = body.replace(HYDRATE, LOAD_INTERFACE, 1)
                     body = body.replace(b"</head>", HEAD + b"</head>", 1)
                     match = NONCE.search(body)
@@ -643,20 +666,20 @@ class Portal(BaseHTTPRequestHandler):
                 path = InspectionIPA.package_path(db, DATA, package)
             except FileNotFoundError:
                 return self.reply(404, {"error": "This IPA is no longer available."})
-        name = re.sub(r"[^A-Za-z0-9._-]+", "-", row[0] or "").strip("-.")[:80] or "SideRelay"
+        name = re.sub(r"[^A-Za-z0-9._-]+", "-", row[0] or "").strip("-.")[:80] or "TailscaleRelay"
         self.send_file(path, "application/octet-stream", name + ".ipa")
 
     def handle_request(self):
         host = self.headers.get("Host", "")
         origin = self.headers.get("Origin")
         if not HOST.fullmatch(host) or (origin and origin != f"http://{host}") or self.headers.get("Sec-Fetch-Site") == "cross-site":
-            return self.reply(403, {"error": "Open SideRelay through its local port."})
+            return self.reply(403, {"error": "Open TailscaleRelay through its local port."})
         path = urlsplit(self.path).path
         if self.pairing_helper():
             self.body_length(1024 * 1024)
             return self.relay()
         if self.command == "POST" and origin != f"http://{host}":
-            return self.reply(403, {"error": "A local SideRelay page must submit this request."})
+            return self.reply(403, {"error": "A local TailscaleRelay page must submit this request."})
         if self.command in ("GET", "HEAD") and path == PREFIX + "health":
             try:
                 with socket.create_connection(("127.0.0.1", ENGINE_PORT), timeout=0.5):
@@ -677,7 +700,7 @@ class Portal(BaseHTTPRequestHandler):
         if not self.server.access.authorized(raw_cookie):
             if self.command in ("GET", "HEAD") and self.headers.get("Sec-Fetch-Dest") in (None, "document"):
                 return self.redirect(PREFIX + "login", self.server.access.session_cookie())
-            return self.reply(401, {"error": "Sign in to the SideRelay portal."})
+            return self.reply(401, {"error": "Sign in to the TailscaleRelay portal."})
         if self.command == "POST" and path == PREFIX + "logout":
             self.server.access.sign_out(raw_cookie)
             return self.redirect(PREFIX + "login", self.server.access.session_cookie())
@@ -700,7 +723,7 @@ class Portal(BaseHTTPRequestHandler):
                     return (self.workshop if endpoint == "workshop" else self.import_build)(Path(directory))
             if endpoint in ("backup/export", "backup/review", "backup/restore"):
                 return self.backup(endpoint.split("/")[1])
-        self.reply(404, {"error": "Unknown SideRelay route."})
+        self.reply(404, {"error": "Unknown TailscaleRelay route."})
 
     def dispatch(self):
         try:
@@ -711,7 +734,7 @@ class Portal(BaseHTTPRequestHandler):
             self.reply(400, {"error": str(error)[:500]})
         except (OSError, subprocess.SubprocessError, sqlite3.Error, http.client.HTTPException, ssl.SSLError) as error:
             print(f"Portal request failed: {self.command} {type(error).__name__}", file=sys.stderr, flush=True)
-            self.reply(503, {"error": "SideRelay could not complete this request. Try again or check the container log."})
+            self.reply(503, {"error": "TailscaleRelay could not complete this request. Try again or check the container log."})
 
     do_GET = do_HEAD = do_POST = dispatch
 

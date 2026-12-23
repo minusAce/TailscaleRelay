@@ -512,7 +512,7 @@
                                     note.textContent = globalThis.sideRelayJobs.appIDQuota(check.new, check.available).text;
                                     return;
                                 }
-                                note.textContent = "SideRelay couldn’t verify enough App IDs on another account.";
+                                note.textContent = "TailscaleRelay couldn’t verify enough App IDs on another account.";
                             } finally {
                                 searching = false;
                                 control.disabled = false;
@@ -1344,7 +1344,7 @@
 
         const properties = node("dl", "", "sr-certificate-properties");
         for (const [label, value] of [
-            ["Status", certificate.used ? "Used by SideRelay" : certificate.state],
+            ["Status", certificate.used ? "Used by TailscaleRelay" : certificate.state],
             ["Expires", formatDate(certificate.expiresAt) || "Unknown"],
             ["Serial Number", node("code", certificate.serial)],
         ]) {
@@ -1366,7 +1366,7 @@
             }
             apps.append(list);
         } else {
-            apps.append(node("p", "No apps linked in SideRelay.", "muted"));
+            apps.append(node("p", "No apps linked in TailscaleRelay.", "muted"));
         }
         const actions = node("div", "", "sr-actions");
         const done = button("Done", () => dialog.close(), "btn btn-primary");
@@ -1408,7 +1408,7 @@
                 icon.setAttribute("aria-hidden", "true");
                 const identity = node("span", "", "sr-certificate-identity");
                 const name = node("strong", certificate.name);
-                const label = node("span", certificate.used ? "Used by SideRelay" : certificate.state,
+                const label = node("span", certificate.used ? "Used by TailscaleRelay" : certificate.state,
                     certificate.used ? "sr-certificate-current" : "muted");
                 identity.append(name, label);
                 details.append(icon, identity);
@@ -1467,7 +1467,7 @@
                         a.name.localeCompare(b.name));
                     results.replaceChildren(...ordered.map(certificateRow));
                     state.textContent = certificates.some(certificate => certificate.used) ? "" :
-                        certificates.length ? "SideRelay has no reusable certificate for this account." :
+                        certificates.length ? "TailscaleRelay has no reusable certificate for this account." :
                         "Apple did not list any development certificates.";
                 } catch (error) {
                     state.textContent = message(error, "Could not check certificates with Apple.");

@@ -1,4 +1,4 @@
-"""Find and prepare updates for apps SideRelay already manages."""
+"""Find and prepare updates for apps TailscaleRelay already manages."""
 
 from itertools import zip_longest
 import json

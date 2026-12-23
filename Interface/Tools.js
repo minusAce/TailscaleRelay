@@ -262,7 +262,7 @@
                 gestion.retirer(app.id, item, choice === "backedUp" ? "Documents backed up. App deleted." : "App deleted.");
                 return;
             }
-            if (!window.confirm(`Remove the installation attempt for ${nom}? This also clears its history in SideRelay.`)) return;
+            if (!window.confirm(`Remove the installation attempt for ${nom}? This also clears its history in TailscaleRelay.`)) return;
             informer("Removing attempt…");
             const { removed } = await pont.postMessage({ action: "discardInstallAttempt", appID: app.id });
             if (removed) gestion.retirer(app.id, item, "Installation attempt removed.");
@@ -431,7 +431,7 @@
         }
         if (app.signingRepair) {
             const conseil = app.canRefresh
-                ? "SideRelay will retry with the saved IPA when the device is reachable."
+                ? "TailscaleRelay will retry with the saved IPA when the device is reachable."
                 : "Import the original IPA to re-sign this app.";
             item.append(element("p", conseil, "sr-app-issue"));
         }
@@ -462,7 +462,7 @@
         installes.sort((a, b) => comparerNoms(a.name || a.bundleID || "", b.name || b.bundleID || ""));
 
         if (!apps.length && !installes.length) {
-            contenu.replaceChildren(element("p", "No apps installed with SideRelay yet.", "muted sr-app-empty"));
+            contenu.replaceChildren(element("p", "No apps installed with TailscaleRelay yet.", "muted sr-app-empty"));
             return;
         }
         const tentatives = apps.filter(app => !app.installedAt);
@@ -677,7 +677,7 @@
             b.disabled = true;
             feedback.textContent = "";
             try { await pont.postMessage({ action: "openPairingTool" }); }
-            catch { feedback.textContent = "Could not open the pairing tool. Try again or open idevice_pair.dmg from the SideRelay folder."; }
+            catch { feedback.textContent = "Could not open the pairing tool. Try again or open idevice_pair.dmg from the TailscaleRelay folder."; }
             finally { b.disabled = false; }
         });
         aide.append(element("summary", "Recover a pairing from the old tool"),
@@ -854,7 +854,7 @@
             cible.parentElement.hidden = (setup() || appareilsConnus.length > 0) && !listeAppareils.length && resultat.status === "ready";
             if (!listeAppareils.length) {
                 const message = resultat.status === "permission"
-                    ? "Allow SideRelay in System Settings → Privacy & Security → Local Network, then scan again."
+                    ? "Allow TailscaleRelay in System Settings → Privacy & Security → Local Network, then scan again."
                     : resultat.status === "ready" ? aucun[cle] : indisponible[cle];
                 cible.replaceChildren(element("p", message, "sr-device-empty"));
                 return;
@@ -1188,7 +1188,7 @@
                 selecteur.append(new Option(certificat.label, certificat.serial));
             }
             const impact = element("div");
-            const avis = "Apps installed outside SideRelay may also stop opening.";
+            const avis = "Apps installed outside TailscaleRelay may also stop opening.";
             let enCours = false;
             let terminee = false;
             const remplacer = bouton("Revoke and Replace…", async () => {
@@ -1236,7 +1236,7 @@
                     const liste = element("ul");
                     liste.append(...certificat.apps.map(app => element("li", libelle(app))));
                     impact.append(liste);
-                } else impact.append(element("p", "No SideRelay app is linked to this certificate."));
+                } else impact.append(element("p", "No TailscaleRelay app is linked to this certificate."));
                 impact.append(element("p", avis, "muted"));
             });
             statut.textContent = "";

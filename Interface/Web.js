@@ -24,7 +24,7 @@
         });
         if (!response.ok) {
             const failure = await response.json().catch(() => ({}));
-            throw new Error(failure.error || "SideRelay could not complete this request.");
+            throw new Error(failure.error || "TailscaleRelay could not complete this request.");
         }
         return response;
     }
@@ -45,7 +45,7 @@
             const newAlerts = Object.entries(alerts).filter(([id, expiry]) => previous[id] !== expiry).length;
             if (newAlerts) {
                 const body = newAlerts === 1 ? "An app needs a refresh." : `${newAlerts} apps need a refresh.`;
-                const notification = new Notification("SideRelay", { body, tag: "siderelay-expiry", icon: "/favicon.ico" });
+                const notification = new Notification("TailscaleRelay", { body, tag: "siderelay-expiry", icon: "/favicon.ico" });
                 notification.onclick = () => {
                     window.focus();
                     location.assign("/?view=apps");
@@ -336,7 +336,7 @@
     });
 
     function backups() {
-        const { body, status, actions } = panel("SideRelay Backup");
+        const { body, status, actions } = panel("TailscaleRelay Backup");
         const [passwordRow, password] = field("Backup Password", "password");
         password.autocomplete = "off";
         const [fileRow, file] = field("Backup to Restore", "file");
@@ -351,7 +351,7 @@
             status.textContent = "Backup downloaded.";
         })());
         const restore = button("Restore Backup", () => busy(status, restore, async () => {
-            if (!file.files.length) throw new Error("Choose a SideRelay backup.");
+            if (!file.files.length) throw new Error("Choose a TailscaleRelay backup.");
             const packageFile = file.files[0];
             const headers = secret();
             const preview = await (await post("backup/review", packageFile, headers, true)).json();
@@ -817,11 +817,11 @@
             currentRoute = location.href;
             for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
         }
-        if (document.title !== "SideRelay") document.title = "SideRelay";
+        if (document.title !== "TailscaleRelay") document.title = "TailscaleRelay";
         if (!nav) {
             nav = node("nav", "", "sr-web-nav");
             nav.id = "sr-web-sidebar";
-            nav.setAttribute("aria-label", "SideRelay navigation");
+            nav.setAttribute("aria-label", "TailscaleRelay navigation");
             for (const [title, url, icon] of [
                 ["Overview", "/", "dashboard"],
                 ["Library"], ["Apps", "/?view=apps", "apps"],
@@ -896,4 +896,44 @@
     window.setInterval(expiryAlerts, 300000);
     void expiryAlerts();
     navigation();
+
+    function attachAnisetteTest() {
+        const input = document.querySelector('input[type="url"][placeholder*="stikstore"], input[type="url"][placeholder*="anisette"]');
+        if (!input || input.dataset.srAnisetteTest) return;
+        const form = input.closest("form");
+        if (!form) return;
+        input.dataset.srAnisetteTest = "1";
+        const row = node("div", "", "form-row sr-anisette-test");
+        const status = node("span", "", "muted");
+        status.setAttribute("role", "status");
+        const testBtn = button("Test Connection", async () => {
+            const url = input.value.trim();
+            if (!url) { status.textContent = "Enter a URL first."; return; }
+            testBtn.disabled = true;
+            status.textContent = "Testing…";
+            status.className = "muted";
+            try {
+                const res = await request({ action: "testAnisette", url });
+                if (res.ok) {
+                    status.textContent = `Reachable (HTTP ${res.status} · ${res.latencyMs} ms)`;
+                    status.className = "success";
+                } else if (res.status) {
+                    status.textContent = `Server error (HTTP ${res.status} · ${res.latencyMs} ms)`;
+                    status.className = "error";
+                } else {
+                    status.textContent = `Unreachable: ${res.error || "connection failed"}`;
+                    status.className = "error";
+                }
+            } catch (err) {
+                status.textContent = `Test failed: ${err?.message || "unknown error"}`;
+                status.className = "error";
+            } finally {
+                testBtn.disabled = false;
+            }
+        }, "btn btn-secondary");
+        row.append(testBtn, status);
+        form.append(row);
+    }
+    new MutationObserver(attachAnisetteTest).observe(document.documentElement, { childList: true, subtree: true });
+    attachAnisetteTest();
 })();

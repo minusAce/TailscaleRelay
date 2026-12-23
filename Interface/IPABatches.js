@@ -143,7 +143,7 @@
                     }
                     const quota = quotaFor(report);
                     quotaStatus.textContent = loadingQuota ? "Checking App IDs with Apple…" : quota?.text ||
-                        (quotaFailed ? "Could not check App IDs. SideRelay will check again before signing." : "");
+                        (quotaFailed ? "Could not check App IDs. TailscaleRelay will check again before signing." : "");
                     quotaStatus.hidden = !quotaStatus.textContent;
                     quotaStatus.classList.toggle("sr-app-issue", Boolean(quota?.blocked));
                     recheck.hidden = loadingQuota || (!quota?.blocked && !quotaFailed);

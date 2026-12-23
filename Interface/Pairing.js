@@ -7,28 +7,28 @@
         usbConnect: ["Connecting by USB…", "Keep the iPhone unlocked. Tap Trust if the iPhone asks."],
         usbApprove: ["Waiting for your iPhone…", "Tap Trust on the iPhone and enter its passcode if asked."],
         usbConfirm: ["Confirming pairing…", "Keep the iPhone unlocked and connected."],
-        wifiWait: ["Waiting for your iPhone…", "On the iPhone, open Settings → Privacy & Security → Developer Mode and select SideRelay. Both devices must be on the same network."],
+        wifiWait: ["Waiting for your iPhone…", "On the iPhone, open Settings → Privacy & Security → Developer Mode and select TailscaleRelay. Both devices must be on the same network."],
         wifiConnected: ["iPhone connected", "Getting the pairing code…"],
         wifiCode: ["Enter this code on your iPhone", "Use the code in the pairing prompt on your iPhone."],
-        verifying: ["Verifying the connection…", "Keep the iPhone unlocked until SideRelay confirms it was added."],
+        verifying: ["Verifying the connection…", "Keep the iPhone unlocked until TailscaleRelay confirms it was added."],
     };
     const erreurs = {
         usbDisconnected: ["iPhone disconnected", "Reconnect the USB cable, unlock the iPhone, then try again."],
         usbUnavailable: ["Could not connect over USB", "Reconnect the cable. Keep the iPhone unlocked and tap Trust if prompted."],
-        usbTrust: ["SideRelay couldn’t use USB pairing", "Unlock the iPhone, reconnect USB and tap Trust if prompted. Then try again."],
+        usbTrust: ["TailscaleRelay couldn’t use USB pairing", "Unlock the iPhone, reconnect USB and tap Trust if prompted. Then try again."],
         usbUnsupported: ["Remote pairing is unavailable over USB", "This requires iOS 17.4 or later. On your iPhone, go to Settings → Privacy & Security → Developer Mode, turn it on, then restart and confirm."],
         usbApprovalFailed: ["The iPhone didn’t confirm pairing", "Keep the screen unlocked and accept the Trust prompt if it appears."],
-        wifiUnavailable: ["Could not start Wi-Fi pairing", "Check that SideRelay has Local Network access in System Settings and that both devices are on the same network."],
-        wifiNoNetwork: ["SideRelay has no local network connection", "Connect this host to the same network as the iPhone, then try again."],
-        wifiApprovalFailed: ["The code was not confirmed", "Start again, select SideRelay on your iPhone and enter the new code."],
-        timedOut: ["Pairing timed out", "Unlock the iPhone and try again. For Wi-Fi, select SideRelay under Developer Mode when it appears."],
+        wifiUnavailable: ["Could not start Wi-Fi pairing", "Check that TailscaleRelay has Local Network access in System Settings and that both devices are on the same network."],
+        wifiNoNetwork: ["TailscaleRelay has no local network connection", "Connect this host to the same network as the iPhone, then try again."],
+        wifiApprovalFailed: ["The code was not confirmed", "Start again, select TailscaleRelay on your iPhone and enter the new code."],
+        timedOut: ["Pairing timed out", "Unlock the iPhone and try again. For Wi-Fi, select TailscaleRelay under Developer Mode when it appears."],
         invalidSelection: ["Choose a valid iPhone address", "Select an available connection or enter its IPv4 address."],
         verifyFailed: ["Paired. Connection check failed.", "Keep the iPhone unlocked. Check the selected connection and retry here. You don’t need a new pairing code."],
         unreachable: ["Paired. The iPhone isn’t reachable.", "Check that Tailscale is connected on the iPhone, or choose its local network address if both devices are on the same network."],
         recordRejected: ["The selected iPhone didn’t accept this pairing", "Select the address of the iPhone you just paired, then retry the connection."],
         tunnelFailed: ["Paired. Couldn’t open the installation connection.", "Keep the iPhone unlocked and connected to the selected network, then retry."],
         addressRequired: ["Paired. Choose an address to finish.", "Select the iPhone’s Tailscale or local network address, then retry the connection."],
-        startFailed: ["SideRelay couldn’t complete pairing", "Try again. If this keeps happening, quit and reopen SideRelay."],
+        startFailed: ["TailscaleRelay couldn’t complete pairing", "Try again. If this keeps happening, quit and reopen TailscaleRelay."],
     };
 
     function node(tag, text, className) {
@@ -60,7 +60,7 @@
         boite.setAttribute("aria-labelledby", titre.id);
         const intro = node("p", mode === "usb"
             ? "Keep the iPhone plugged in and unlocked. Tap Trust if it asks."
-            : "Wi-Fi pairing requires iOS 27 or later. Keep the iPhone unlocked and on the same network as SideRelay.", "sr-pair-intro");
+            : "Wi-Fi pairing requires iOS 27 or later. Keep the iPhone unlocked and on the same network as TailscaleRelay.", "sr-pair-intro");
         const section = node("div", "", "sr-pair-connection");
         const label = node("label", "Connection after pairing", "form-field");
         const choix = node("select");
@@ -111,7 +111,7 @@
                     : connexion === "tailscale" && !preferees.length
                         ? "No Tailscale address found. Connect Tailscale on the iPhone, or select a local connection."
                         : mode === "usb" && !adresses.length
-                            ? "Keep the iPhone on the same local network as SideRelay or connect Tailscale. Scan again to find its address."
+                            ? "Keep the iPhone on the same local network as TailscaleRelay or connect Tailscale. Scan again to find its address."
                             : "Choose the connection for the iPhone you’re pairing.";
         }
         choix.addEventListener("change", expliquer);

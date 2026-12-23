@@ -1,4 +1,4 @@
-"""Portable SideRelay library and settings backup, wrapped in encryption by the Mac app."""
+"""Portable TailscaleRelay library and settings backup, wrapped in encryption by the Mac app."""
 
 from contextlib import contextmanager
 from pathlib import Path
@@ -67,7 +67,7 @@ def read_manifest(archive):
     entries = archive.infolist()
     manifests = [entry for entry in entries if entry.filename == MANIFEST]
     if len(manifests) != 1 or manifests[0].file_size > MAX_MANIFEST:
-        raise ValueError("Invalid SideRelay backup manifest.")
+        raise ValueError("Invalid TailscaleRelay backup manifest.")
     manifest = json.loads(archive.read(manifests[0]))
     if not isinstance(manifest, dict) or manifest.get("version") != 1:
         raise ValueError("This backup version is unsupported.")
