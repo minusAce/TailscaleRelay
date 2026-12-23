@@ -34,7 +34,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 FROM debian:bookworm-slim
 
-LABEL org.opencontainers.image.title="SideRelay" \
+LABEL org.opencontainers.image.title="TailscaleRelay" \
       org.opencontainers.image.source="https://github.com/minusAce/TailscaleRelay"
 
 RUN apt-get update \

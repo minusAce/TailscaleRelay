@@ -104,10 +104,10 @@ def preparer_donnees():
     os.umask(0o077)
     DONNEES.mkdir(mode=0o700, parents=True, exist_ok=True)
     if DONNEES.is_symlink() or DONNEES.stat().st_mode & 0o077:
-        raise ValueError("SideRelay’s data folder must be private (permissions 700).")
+        raise ValueError("TailscaleRelay’s data folder must be private (permissions 700).")
     IDENTITES_SIGNATURE.mkdir(mode=0o700, exist_ok=True)
     if IDENTITES_SIGNATURE.is_symlink() or IDENTITES_SIGNATURE.stat().st_mode & 0o077:
-        raise ValueError("SideRelay’s signing identities folder must be private (permissions 700).")
+        raise ValueError("TailscaleRelay’s signing identities folder must be private (permissions 700).")
     if not MOTEUR.is_file() or not SITE.is_dir():
         raise ValueError("The signing engine or its web resources are missing. Reinstall the complete Mac package.")
 
@@ -418,7 +418,7 @@ def changer_connexion(mode, manuel=False):
         gere = local_launch_agent and subprocess.run(launchctl + ["print", service], stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL, timeout=4).returncode == 0
         if not gere and not manuel:
-            raise ValueError("Restart SideRelay with its background service to change the connection.")
+            raise ValueError("Restart TailscaleRelay with its background service to change the connection.")
         chemin = DONNEES / "connection"
         ecrire_atomique(chemin, mode + "\n")
         if gere:
@@ -545,7 +545,7 @@ def desactiver():
     if agent.is_symlink() or plistlib.loads(agent.read_bytes()).get("ProgramArguments", [])[1:] != [
         str(RACINE / "ios-signing"), "serve", "--journal"
     ]:
-        raise ValueError("This file does not belong to SideRelay.")
+        raise ValueError("This file does not belong to TailscaleRelay.")
     service = f"gui/{os.getuid()}/{IDENTIFIANT}"
     statut = subprocess.run(["/bin/launchctl", "print", service],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -624,7 +624,7 @@ def main():
                     if fichier.is_symlink() or (fichier.exists() and (
                         fichier.stat().st_mode & 0o077 or (fichier.is_dir() if not dossier else not fichier.is_dir())
                     )):
-                        raise ValueError("SideRelay’s local signing files must be private (permissions 600 for files and 700 for folders).")
+                        raise ValueError("TailscaleRelay’s local signing files must be private (permissions 600 for files and 700 for folders).")
                 cle = DONNEES / "secret-key"
                 if cle.exists():
                     try:
@@ -632,9 +632,9 @@ def main():
                         if len(valeur) != 64 or len(bytes.fromhex(valeur)) != 32:
                             raise ValueError()
                     except ValueError as erreur:
-                        raise ValueError("SideRelay’s local signing key is invalid. Restore it from your backup.") from erreur
+                        raise ValueError("TailscaleRelay’s local signing key is invalid. Restore it from your backup.") from erreur
             except OSError:
-                detail["error"] = "SideRelay cannot read or create its private data folder. Check the folder’s permissions and try again."
+                detail["error"] = "TailscaleRelay cannot read or create its private data folder. Check the folder’s permissions and try again."
             except ValueError as erreur:
                 detail["error"] = str(erreur)
             print(json.dumps(detail))
@@ -655,7 +655,7 @@ def main():
             try:
                 file = options.archive.resolve() if options.archive else None
                 if options.operation != "apply" and (not file or not file.is_relative_to(private_work(DONNEES).resolve())):
-                    raise ValueError("Choose a backup from SideRelay Settings.")
+                    raise ValueError("Choose a backup from TailscaleRelay Settings.")
                 with connexion_db(lecture=options.operation in ("export", "review")) as db:
                     result = command(db, DONNEES, PORT, options.operation, file)
             except (OSError, ValueError, BadZipFile, sqlite3.Error) as error:
