@@ -155,10 +155,9 @@
     }
 
     function commandesDuCompte(cellule) {
-        const [appIDs, exportCert] = cellule.querySelectorAll(":scope > button.btn-secondary");
+        const appIDs = cellule.querySelector(":scope > button.btn-secondary");
         return {
             appIDs,
-            exportCert,
             remove: cellule.querySelector("form button.btn-danger"),
         };
     }
