@@ -130,10 +130,6 @@ impl Application {
             return Some(SpecialApp::SideStoreLc);
         }
 
-        if bundle_id == "com.kdt.livecontainer" {
-            return Some(SpecialApp::LiveContainer);
-        }
-
         None
     }
 
@@ -381,7 +377,6 @@ impl Application {
 pub enum SpecialApp {
     SideStore,
     SideStoreLc,
-    LiveContainer,
     AltStore,
     StikStore,
 }
@@ -392,7 +387,6 @@ impl std::fmt::Display for SpecialApp {
         match self {
             SpecialApp::SideStore => write!(f, "SideStore"),
             SpecialApp::SideStoreLc => write!(f, "SideStore+LiveContainer"),
-            SpecialApp::LiveContainer => write!(f, "LiveContainer"),
             SpecialApp::AltStore => write!(f, "AltStore"),
             SpecialApp::StikStore => write!(f, "StikStore"),
         }

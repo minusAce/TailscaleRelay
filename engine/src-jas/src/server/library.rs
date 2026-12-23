@@ -254,8 +254,7 @@ pub(crate) async fn queue_install_with_app_id(
          SELECT ?, ?, 'install', 'queued', ?, ?, ?
          WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE app_id = ? AND status IN ('queued', 'running', 'pending'))",
     ).bind(&job_id).bind(&app_id).bind((!temporary).then_some(path)).bind(&expected_bundle)
-        .bind(use_main_profile.map(|mode| mode && !device.is_tvos() && !info.extensions.is_empty() &&
-            !info.bundle_id.eq_ignore_ascii_case("com.kdt.livecontainer")))
+        .bind(use_main_profile.map(|mode| mode && !device.is_tvos() && !info.extensions.is_empty()))
         .bind(&app_id).execute(&mut *tx).await?;
     ensure!(inserted.rows_affected() == 1, "Another operation for this app is in progress.");
     if let Some((batch, position)) = batch_item {

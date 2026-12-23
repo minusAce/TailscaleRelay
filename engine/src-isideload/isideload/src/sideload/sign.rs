@@ -44,7 +44,7 @@ where
     let mut entitlements = profile.entitlements().clone();
     if matches!(
         special,
-        Some(SpecialApp::SideStoreLc) | Some(SpecialApp::LiveContainer)
+        Some(SpecialApp::SideStoreLc)
     ) {
         let mut keychain_access = vec![plist::Value::String(format!(
             "{}.com.kdt.livecontainer.shared",
