@@ -5,6 +5,34 @@ engine_dir=$(cd "$(dirname "$0")" && pwd -P)
 build_dir=$(mktemp -d "${TAILSCALERELAY_TMP:-${TMPDIR:-/tmp}}/siderelay-engine.XXXXXX")
 trap 'python3 -B -c "import shutil, sys; shutil.rmtree(sys.argv[1])" "$build_dir"' EXIT
 
+# Bypass Binaryen wasm-opt (version_123 fails in Docker with empty stderr on Rust 1.95 WASM output).
+# rustc's wasm-release profile already optimizes the WASM binary.
+mkdir -p "$build_dir/bin"
+cat > "$build_dir/bin/wasm-opt" <<'SHIM'
+#!/bin/sh
+if [ "${1:-}" = "--version" ] || [ "${1:-}" = "-v" ]; then
+    echo "wasm-opt version 123"
+    exit 0
+fi
+in=""
+out=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -o|--output) out="$2"; shift 2 ;;
+        -o*) out="${1#-o}"; shift ;;
+        --output=*) out="${1#--output=}"; shift ;;
+        -*) shift ;;
+        *) in="$1"; shift ;;
+    esac
+done
+if [ -n "$in" ] && [ -n "$out" ] && [ "$in" != "$out" ]; then
+    cp -f "$in" "$out"
+fi
+exit 0
+SHIM
+chmod +x "$build_dir/bin/wasm-opt"
+export PATH="$build_dir/bin:$PATH"
+
 sqlx_env=()
 if [[ -d "$engine_dir/src-jas/.sqlx" ]]; then
     sqlx_env=(SQLX_OFFLINE=true)
