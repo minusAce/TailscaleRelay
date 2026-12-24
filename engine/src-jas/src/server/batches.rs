@@ -141,7 +141,7 @@ pub async fn recover(state: &AppState) -> anyhow::Result<()> {
          WHERE status = 'running' AND job_id IN (SELECT id FROM jobs WHERE status = 'done')",
     ).execute(&state.db).await?;
     sqlx::query(
-        "UPDATE ipa_batch_items SET status = 'failed', error = 'SideRelay restarted. Retry this item.'
+        "UPDATE ipa_batch_items SET status = 'failed', error = 'TailscaleRelay restarted. Retry this item.'
          WHERE status IN ('queued', 'running')",
     ).execute(&state.db).await?;
     Ok(())
@@ -154,7 +154,7 @@ fn spawn(state: &AppState, id: String) {
         if let Err(error) = run(&state, &id).await {
             tracing::error!("Could not run batch {id}: {error}");
             let _ = sqlx::query(
-                "UPDATE ipa_batch_items SET status = 'failed', error = 'SideRelay could not finish this batch.'
+                "UPDATE ipa_batch_items SET status = 'failed', error = 'TailscaleRelay could not finish this batch.'
                  WHERE batch_id = ? AND status IN ('queued', 'running')",
             ).bind(id).execute(&state.db).await;
         }

@@ -27,10 +27,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/build-target \
     CARGO_TARGET_DIR=/build-target CARGO_NET_GIT_FETCH_WITH_CLI=true \
-    SIDERELAY_BUILD_PORTAL=1 bash engine/build.sh \
+    TAILSCALERELAY_BUILD_PORTAL=1 bash engine/build.sh \
     && CARGO_TARGET_DIR=/build-target CARGO_NET_GIT_FETCH_WITH_CLI=true \
        cargo build --release --locked --manifest-path Interface/Pairing/Cargo.toml \
-    && cp /build-target/release/siderelay-pair ./siderelay-pair
+    && cp /build-target/release/tailscalerelay-pair ./tailscalerelay-pair
 
 FROM debian:bookworm-slim
 
@@ -40,21 +40,21 @@ LABEL org.opencontainers.image.title="TailscaleRelay" \
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl libssl3 libplist-utils openssl python3 python3-cryptography python3-pil python3-zeroconf qrencode \
     && rm -rf /var/lib/apt/lists/* \
-    && install -d -m 700 -o 10001 -g 10001 /var/lib/siderelay /var/lib/siderelay-secrets
+    && install -d -m 700 -o 10001 -g 10001 /var/lib/tailscalerelay /var/lib/tailscalerelay-secrets
 
-WORKDIR /opt/siderelay
+WORKDIR /opt/tailscalerelay
 COPY ios-signing ./ios-signing
 COPY Interface/*.py Interface/*.js Interface/*.css ./Interface/
 COPY Interface/Info.plist ./Interface/Info.plist
 COPY --from=build /build/engine/target/JAS-README.md ./notices/
 COPY --from=build /build/engine/jas ./engine/jas
 COPY --from=build /build/engine/target/site ./engine/target/site
-COPY --from=build /build/siderelay-pair ./siderelay-pair
+COPY --from=build /build/tailscalerelay-pair ./tailscalerelay-pair
 
-ENV SIDERELAY_DATA_DIR=/var/lib/siderelay \
-    SIDERELAY_IPA_INBOX_DIR=/var/lib/siderelay/IPA-Inbox
+ENV TAILSCALERELAY_DATA_DIR=/var/lib/tailscalerelay \
+    TAILSCALERELAY_IPA_INBOX_DIR=/var/lib/tailscalerelay/IPA-Inbox
 USER 10001:10001
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s \
-    CMD curl -fsS -o /dev/null "http://127.0.0.1:${SIDERELAY_WEB_PORT:-8080}/_siderelay/health"
+    CMD curl -fsS -o /dev/null "http://127.0.0.1:${TAILSCALERELAY_WEB_PORT:-8080}/_tailscalerelay/health"
 ENTRYPOINT ["python3", "-B", "-m", "Interface.DockerPortal"]

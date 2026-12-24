@@ -36,7 +36,7 @@ pub async fn export_ipa(
     let parse_id = |name| headers.get(name).and_then(|value| value.to_str().ok())
         .filter(|value| uuid::Uuid::parse_str(value).is_ok());
     let (Some(device_id), Some(account_id)) = (
-        parse_id("x-siderelay-device"), parse_id("x-siderelay-account"),
+        parse_id("x-tailscalerelay-device"), parse_id("x-tailscalerelay-account"),
     ) else {
         return (StatusCode::BAD_REQUEST, "Select a registered device and an Apple Account.").into_response();
     };
@@ -70,11 +70,11 @@ pub async fn sign_for_device(
 ) -> anyhow::Result<sideload::SignedIpa> {
     let _lock = state.signing.lock().await;
     let device = db::get_device(&state.db, device_id).await?
-        .ok_or_else(|| anyhow::anyhow!("This device is no longer registered in SideRelay."))?;
+        .ok_or_else(|| anyhow::anyhow!("This device is no longer registered in TailscaleRelay."))?;
     let (apple_id, session_blob): (String, Vec<u8>) = sqlx::query_as(
         "SELECT apple_id, session_blob FROM apple_accounts WHERE id = ?",
     ).bind(account_id).fetch_optional(&state.db).await?
-        .ok_or_else(|| anyhow::anyhow!("This Apple Account is no longer registered in SideRelay."))?;
+        .ok_or_else(|| anyhow::anyhow!("This Apple Account is no longer registered in TailscaleRelay."))?;
     let apple_id = state.crypto.open_account_name(&apple_id)?;
     let anisette = state.anisette_url.read().await.clone();
     sideload::prepare_signed_ipa(

@@ -294,8 +294,8 @@ pub async fn list_devices() -> Result<Vec<DeviceInfo>, ServerFnError> {
 #[server(endpoint = "/apple_tv_devices11318273670462819093")]
 pub async fn apple_tv_devices(udid: Option<String>) -> Result<serde_json::Value, ServerFnError> {
     let headers: axum::http::HeaderMap = leptos_axum::extract().await?;
-    if headers.get("X-SideRelay-Device").and_then(|value| value.to_str().ok()) != Some("1") {
-        return Err(ServerFnError::new("Manage Apple TV in SideRelay."));
+    if headers.get("X-TailscaleRelay-Device").and_then(|value| value.to_str().ok()) != Some("1") {
+        return Err(ServerFnError::new("Manage Apple TV in TailscaleRelay."));
     }
     use crate::server::{tvos, state::AppState};
     let state = leptos::prelude::use_context::<AppState>().ok_or_else(|| ServerFnError::new("No state"))?;
@@ -315,8 +315,8 @@ pub async fn ios_device_versions() -> Result<std::collections::BTreeMap<String, 
     use tokio::{sync::Semaphore, task::JoinSet, time::{Instant, timeout_at}};
 
     let headers: axum::http::HeaderMap = leptos_axum::extract().await?;
-    if headers.get("X-SideRelay-Device").and_then(|value| value.to_str().ok()) != Some("1") {
-        return Err(ServerFnError::new("Open Devices in SideRelay."));
+    if headers.get("X-TailscaleRelay-Device").and_then(|value| value.to_str().ok()) != Some("1") {
+        return Err(ServerFnError::new("Open Devices in TailscaleRelay."));
     }
     let state = leptos::prelude::use_context::<AppState>().ok_or_else(|| ServerFnError::new("No state"))?;
     let devices = db::list_devices(&state.db).await.map_err(|error| ServerFnError::new(error.to_string()))?;
@@ -872,10 +872,10 @@ pub async fn list_account_app_ids(account_id: String) -> Result<AppIdsResult, Se
 #[server(endpoint = "/manage_app_ids11318273670462819093")]
 pub async fn manage_app_ids(account_id: String, operation: String, identifiers_json: Option<String>) -> Result<serde_json::Value, ServerFnError> {
     let headers: axum::http::HeaderMap = leptos_axum::extract().await?;
-    if headers.get("X-SideRelay-App-IDs").and_then(|value| value.to_str().ok()) != Some("manage")
+    if headers.get("X-TailscaleRelay-App-IDs").and_then(|value| value.to_str().ok()) != Some("manage")
         || !matches!(operation.as_str(), "inspect" | "remove" | "enable" | "disable")
     {
-        return Err(ServerFnError::new("Use SideRelay’s Apple Accounts to manage App IDs."));
+        return Err(ServerFnError::new("Use TailscaleRelay’s Apple Accounts to manage App IDs."));
     }
     let identifiers: Vec<String> = serde_json::from_str(identifiers_json.as_deref().unwrap_or("[]"))
         .map_err(|_| ServerFnError::new("Invalid App ID selection."))?;
@@ -1001,8 +1001,8 @@ pub async fn install_ipa(
 #[server(endpoint = "/remove_library_ipa11318273670462819093")]
 pub async fn remove_library_ipa(package_id: String) -> Result<(), ServerFnError> {
     let headers: axum::http::HeaderMap = leptos_axum::extract().await?;
-    if headers.get("X-SideRelay-Library").and_then(|value| value.to_str().ok()) != Some("remove") {
-        return Err(ServerFnError::new("Use SideRelay’s Library to remove an IPA."));
+    if headers.get("X-TailscaleRelay-Library").and_then(|value| value.to_str().ok()) != Some("remove") {
+        return Err(ServerFnError::new("Use TailscaleRelay’s Library to remove an IPA."));
     }
     let state = leptos::prelude::use_context::<crate::server::state::AppState>()
         .ok_or_else(|| ServerFnError::new("No state"))?;
@@ -1022,8 +1022,8 @@ pub async fn install_library_ipa(
         .map_err(|error| ServerFnError::new(error.to_string()))?;
     if reuse_app_id.is_some() {
         let headers: axum::http::HeaderMap = leptos_axum::extract().await?;
-        if headers.get("X-SideRelay-App-IDs").and_then(|value| value.to_str().ok()) != Some("reuse") {
-            return Err(ServerFnError::new("Choose the existing App ID in SideRelay."));
+        if headers.get("X-TailscaleRelay-App-IDs").and_then(|value| value.to_str().ok()) != Some("reuse") {
+            return Err(ServerFnError::new("Choose the existing App ID in TailscaleRelay."));
         }
     }
     library::queue_install_with_app_id(&state, &device_id, &account_id, &path, false, &info,
@@ -1143,7 +1143,7 @@ pub async fn preview_app_ids(package_id: String, account_id: String, identifiers
 #[server(endpoint = "/retry_failed_usb11318273670462819093")]
 pub async fn retry_failed_usb(job_id: String) -> Result<String, ServerFnError> {
     let headers: axum::http::HeaderMap = leptos_axum::extract().await?;
-    if headers.get("X-SideRelay-Recovery").and_then(|value| value.to_str().ok()) != Some("1") {
+    if headers.get("X-TailscaleRelay-Recovery").and_then(|value| value.to_str().ok()) != Some("1") {
         return Err(ServerFnError::new("Use Activity to retry a failed job."));
     }
     let state = leptos::prelude::use_context::<crate::server::state::AppState>()
@@ -1157,8 +1157,8 @@ pub async fn retry_failed_usb(job_id: String) -> Result<String, ServerFnError> {
 pub async fn app_documents(app_id: String, action: String, snapshot: String) -> Result<serde_json::Value, ServerFnError> {
     // A cross-origin form cannot perform document operations against loopback.
     let headers: axum::http::HeaderMap = leptos_axum::extract().await?;
-    if headers.get("X-SideRelay-Documents").and_then(|value| value.to_str().ok()) != Some("1") {
-        return Err(ServerFnError::new("Open Documents in SideRelay to continue."));
+    if headers.get("X-TailscaleRelay-Documents").and_then(|value| value.to_str().ok()) != Some("1") {
+        return Err(ServerFnError::new("Open Documents in TailscaleRelay to continue."));
     }
     let state = leptos::prelude::use_context::<crate::server::state::AppState>()
         .ok_or_else(|| ServerFnError::new("No state"))?;
@@ -1386,7 +1386,7 @@ pub async fn change_device_ip(device_id: String, ip: String) -> Result<(), Serve
 #[server(endpoint = "/revoke_all_certs11318273670462819093")]
 pub async fn revoke_all_certs(account_id: String) -> Result<usize, ServerFnError> {
     let _ = account_id;
-    Err(ServerFnError::new("Bulk certificate revocation is disabled in SideRelay."))
+    Err(ServerFnError::new("Bulk certificate revocation is disabled in TailscaleRelay."))
 }
 
 #[cfg(feature = "ssr")]
@@ -1402,7 +1402,7 @@ pub async fn review_certificate(job_id: String) -> Result<crate::server::certifi
 #[server(endpoint = "/replace_certificate11318273670462819093")]
 pub async fn replace_certificate(token: String, serial: String) -> Result<crate::server::certificates::Replacement, ServerFnError> {
     let headers: axum::http::HeaderMap = leptos_axum::extract().await?;
-    let approval = headers.get("X-SideRelay-Approval").and_then(|value| value.to_str().ok())
+    let approval = headers.get("X-TailscaleRelay-Approval").and_then(|value| value.to_str().ok())
         .ok_or_else(|| ServerFnError::new("Native confirmation is required."))?;
     crate::server::certificates::verify_confirmation(&token, &serial, approval)
         .map_err(|error| ServerFnError::new(error.to_string()))?;

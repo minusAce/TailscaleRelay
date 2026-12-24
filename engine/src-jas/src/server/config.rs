@@ -114,8 +114,8 @@ impl Config {
         let key = service_secret()?.unwrap_or_else(|| self.security.secret_key.clone());
         let mut bytes = [0u8; 32];
         hex::decode_to_slice(&key, &mut bytes)
-            .map_err(|_| anyhow::anyhow!("SideRelay requires a 32-byte service key in hexadecimal."))?;
-        anyhow::ensure!(bytes != [0u8; 32], "The SideRelay service key cannot be all zeroes.");
+            .map_err(|_| anyhow::anyhow!("TailscaleRelay requires a 32-byte service key in hexadecimal."))?;
+        anyhow::ensure!(bytes != [0u8; 32], "The TailscaleRelay service key cannot be all zeroes.");
         Ok(bytes)
     }
 }
@@ -123,7 +123,7 @@ impl Config {
 pub fn service_secret() -> anyhow::Result<Option<String>> {
     if let Some(path) = std::env::var_os("JAS_SECRET_KEY_FILE") {
         return Ok(Some(std::fs::read_to_string(path)
-            .map_err(|_| anyhow::anyhow!("SideRelay could not read its service key file."))?));
+            .map_err(|_| anyhow::anyhow!("TailscaleRelay could not read its service key file."))?));
     }
     Ok(std::env::var("JAS_SECRET_KEY").ok())
 }

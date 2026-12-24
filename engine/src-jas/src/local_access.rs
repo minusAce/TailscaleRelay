@@ -35,7 +35,7 @@ impl LocalAccess {
             return false;
         }
 
-        if value("x-siderelay-engine").is_some_and(|token| self.same_token(token)) {
+        if value("x-tailscalerelay-engine").is_some_and(|token| self.same_token(token)) {
             return true;
         }
         if !matches!(*method, Method::GET | Method::HEAD)
@@ -46,7 +46,7 @@ impl LocalAccess {
         headers.get_all(header::COOKIE).iter().filter_map(|value| value.to_str().ok())
             .flat_map(|value| value.split(';'))
             .filter_map(|item| item.trim().split_once('='))
-            .any(|(name, token)| name == "siderelay_engine" && self.same_token(token))
+            .any(|(name, token)| name == "tailscalerelay_engine" && self.same_token(token))
     }
 }
 

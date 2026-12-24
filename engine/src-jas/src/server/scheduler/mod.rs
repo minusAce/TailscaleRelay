@@ -400,7 +400,7 @@ mod usb_scheduling_tests {
     #[tokio::test]
     #[ignore = "requires a trusted iPhone; does not sign or install anything"]
     async fn attached_phone_enqueues_only_due_apps_in_isolated_database() {
-        let udid = std::env::var("SIDERELAY_TEST_UDID").expect("Set SIDERELAY_TEST_UDID");
+        let udid = std::env::var("TAILSCALERELAY_TEST_UDID").expect("Set TAILSCALERELAY_TEST_UDID");
         let usb = sideload::usb_devices().await.unwrap().into_iter()
             .find(|device| sideload::normalized_udid(&device.udid) == sideload::normalized_udid(&udid))
             .expect("Registered iPhone is not on USB");

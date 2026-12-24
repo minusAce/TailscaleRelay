@@ -87,7 +87,7 @@ impl AppleContext {
 
     async fn retrieve(&mut self) -> anyhow::Result<CertificateIdentity> {
         CertificateIdentity::retrieve(
-            "SideRelay", &self.apple_id, &mut self.session, &self.team, &self.storage,
+            "TailscaleRelay", &self.apple_id, &mut self.session, &self.team, &self.storage,
             &MaxCertsBehavior::<MaxCertsCallbackBox>::Error,
         ).await.map_err(sideload::signing_error)
     }
@@ -220,7 +220,7 @@ pub async fn review(state: &AppState, job_id: &str) -> anyhow::Result<Review> {
     let entries = apple.certificates().await?;
     ensure!(CertificateIdentity::reuse(&apple.team, &apple.storage, &apple.apple_id, &entries)
         .map_err(sideload::signing_error)?.is_none(),
-        "SideRelay now has a reusable certificate. Retry the installation or refresh.");
+        "TailscaleRelay now has a reusable certificate. Retry the installation or refresh.");
     let certificates = candidates(state, &account_id, &apple.team.team_id, &entries).await?;
     ensure!(!certificates.is_empty(), "Apple returned no certificate with a usable serial. Retry later.");
     Ok(save_plan(state, account_id, apple.team.team_id, Some((job_id.to_owned(), app_id)), certificates).await)
@@ -336,9 +336,9 @@ pub struct Replacement {
 
 pub fn verify_confirmation(token: &str, serial: &str, approval: &str) -> anyhow::Result<()> {
     use hmac::{Hmac, KeyInit, Mac};
-    let key = crate::server::config::service_secret()?.context("SideRelay service key is missing.")?;
+    let key = crate::server::config::service_secret()?.context("TailscaleRelay service key is missing.")?;
     let mut mac = Hmac::<sha2::Sha256>::new_from_slice(key.as_bytes())?;
-    mac.update(format!("SideRelay certificate replacement\n{token}\n{serial}").as_bytes());
+    mac.update(format!("TailscaleRelay certificate replacement\n{token}\n{serial}").as_bytes());
     let tag = hex::decode(approval).context("Native confirmation is required.")?;
     mac.verify_slice(&tag).map_err(|_| anyhow!("Native confirmation is required."))
 }
@@ -385,7 +385,7 @@ pub async fn replace(state: &AppState, token: &str, serial: &str) -> anyhow::Res
             revoke_selected(state, &mut apple, selected).await?;
             let identity = apple.retrieve().await.map_err(|error| {
                 tracing::error!("Certificate {serial} revoked; creating the replacement failed: {error}");
-                anyhow!("The certificate was revoked. SideRelay could not prepare its replacement: {error}. The affected apps are marked for recovery.")
+                anyhow!("The certificate was revoked. TailscaleRelay could not prepare its replacement: {error}. The affected apps are marked for recovery.")
             })?;
             mark_orphans(&state.db, &plan.team_id, &identity.active_serials).await?;
             true
@@ -421,7 +421,7 @@ async fn revoke_selected(state: &AppState, apple: &mut AppleContext, selected: &
             }
             return Err(anyhow!("Apple still lists the certificate after the failed revocation. Revocation was stopped."));
         }
-        return Err(anyhow!("Apple did not confirm whether the certificate was revoked. SideRelay has kept the recovery status for affected apps."));
+        return Err(anyhow!("Apple did not confirm whether the certificate was revoked. TailscaleRelay has kept the recovery status for affected apps."));
     }
     tracing::warn!("Revoked certificate {serial} after explicit confirmation");
     Ok(())

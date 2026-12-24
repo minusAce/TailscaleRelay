@@ -28,7 +28,7 @@ fn storage_path(database: &Path, udid: &str, bundle: &str) -> anyhow::Result<Pat
         ensure!(safe_name(id) && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b".-".contains(&byte)),
             "The device or app identifier cannot be used to store documents.");
     }
-    Ok(database.parent().context("SideRelay storage is unavailable.")?
+    Ok(database.parent().context("TailscaleRelay storage is unavailable.")?
         .join("document-backups").join(udid).join(bundle))
 }
 
@@ -82,7 +82,7 @@ pub async fn perform(state: &AppState, app_id: &str, action: &str, snapshot: &st
 
     let id = Uuid::new_v4();
     let stage = root.join(format!(".{id}"));
-    let parent = root.ancestors().nth(2).context("SideRelay storage is unavailable.")?;
+    let parent = root.ancestors().nth(2).context("TailscaleRelay storage is unavailable.")?;
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true).mode(0o700);
     builder.create(parent).await?;
@@ -164,7 +164,7 @@ async fn restore(afc: &mut AfcClient, source: &Path, progress: &mut (usize, usiz
             }
             ensure!(kind.is_file(), "The backup contains an unsupported file.");
             if existing.is_some() { progress.1 += 1; continue }
-            let stage = format!("{remote}/.siderelay-{}", Uuid::new_v4());
+            let stage = format!("{remote}/.tailscalerelay-{}", Uuid::new_v4());
             let result = async {
                 let mut input = fs::File::open(entry.path()).await?;
                 let mut output = afc.open(&stage, AfcFopenMode::WrOnly).await?;
@@ -231,7 +231,7 @@ mod tests {
                     let mut paths = body[8..].split(|&byte| byte == 0);
                     let stage = path(paths.next().unwrap());
                     let target = path(paths.next().unwrap());
-                    assert!(stage.starts_with("/Documents/.siderelay-"));
+                    assert!(stage.starts_with("/Documents/.tailscalerelay-"));
                     assert_eq!(target, "/Documents/report.txt");
                     assert_eq!(body[0], LinkType::Hardlink as u8);
                     assert!(!files.contains_key(&target));
@@ -268,7 +268,7 @@ mod tests {
 
     #[tokio::test]
     async fn shared_backup_and_restore_keep_existing_file() {
-        let folder = std::env::temp_dir().join(format!("siderelay-documents-test-{}", Uuid::new_v4()));
+        let folder = std::env::temp_dir().join(format!("tailscalerelay-documents-test-{}", Uuid::new_v4()));
         fs::create_dir(&folder).await.unwrap();
         let (device, host) = tokio::io::duplex(64 * 1024);
         let device = tokio::spawn(fake_afc(device));

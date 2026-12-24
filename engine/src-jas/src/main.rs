@@ -46,7 +46,7 @@ async fn main() {
     info!("Database ready at {}", config.storage.database_path);
     sqlx::query(
         "UPDATE jobs SET status = 'failed', finished_at = unixepoch(),
-                         error = 'SideRelay restarted. Retry the operation from Apps.'
+                         error = 'TailscaleRelay restarted. Retry the operation from Apps.'
          WHERE status IN ('queued', 'running')",
     ).execute(&pool).await.expect("Could not recover interrupted jobs");
 
@@ -58,7 +58,7 @@ async fn main() {
     .ok()
     .flatten()
     .unwrap_or_else(|| {
-        std::env::var("SIDERELAY_ANISETTE_URL")
+        std::env::var("TAILSCALERELAY_ANISETTE_URL")
             .ok()
             .filter(|v| !v.trim().is_empty())
             .unwrap_or_else(|| "https://ani.stikstore.app".to_string())
@@ -66,7 +66,7 @@ async fn main() {
     info!("Anisette server: {anisette_url}");
 
     // Derive encryption key.
-    let key = config.secret_key_bytes().expect("Invalid SideRelay service key");
+    let key = config.secret_key_bytes().expect("Invalid TailscaleRelay service key");
 
     // Job queue channel.
     let (job_tx, job_rx) = mpsc::channel::<jas::server::state::JobRequest>(256);
@@ -75,8 +75,8 @@ async fn main() {
 
     jas::server::batches::recover(&app_state).await.expect("Could not recover interrupted batches");
 
-    if let Some(inbox) = std::env::var_os("SIDERELAY_IPA_INBOX_DIR") {
-        let preference = std::env::var_os("SIDERELAY_IPA_INBOX_CONFIG").map(std::path::PathBuf::from);
+    if let Some(inbox) = std::env::var_os("TAILSCALERELAY_IPA_INBOX_DIR") {
+        let preference = std::env::var_os("TAILSCALERELAY_IPA_INBOX_CONFIG").map(std::path::PathBuf::from);
         tokio::spawn(jas::server::inbox::watch(app_state.clone(), inbox.into(), preference));
     }
 
@@ -100,12 +100,12 @@ async fn main() {
 
     // Build Leptos + Axum router.
     let conf = get_configuration(None).unwrap();
-    let addr: std::net::SocketAddr = config.server.bind.parse().expect("Invalid SideRelay engine address");
-    assert!(addr.ip() == std::net::Ipv4Addr::LOCALHOST, "SideRelay engine requires a loopback address");
+    let addr: std::net::SocketAddr = config.server.bind.parse().expect("Invalid TailscaleRelay engine address");
+    assert!(addr.ip() == std::net::Ipv4Addr::LOCALHOST, "TailscaleRelay engine requires a loopback address");
     let access = std::sync::Arc::new(local_access::LocalAccess::new(
-        std::env::var("SIDERELAY_ENGINE_TOKEN").expect("Missing SideRelay engine credential"),
+        std::env::var("TAILSCALERELAY_ENGINE_TOKEN").expect("Missing TailscaleRelay engine credential"),
         addr.port(),
-    ).expect("Invalid SideRelay engine credential"));
+    ).expect("Invalid TailscaleRelay engine credential"));
     let leptos_options = conf.leptos_options;
     let routes = generate_route_list(App);
 
@@ -114,7 +114,7 @@ async fn main() {
         let leptos_options = leptos_options.clone();
         let export_state = app_state.clone();
         let app = Router::new()
-            .route("/api/siderelay/export-ipa", axum::routing::post(
+            .route("/api/tailscalerelay/export-ipa", axum::routing::post(
                 move |peer, headers, body| jas::server::export::export_ipa(export_state, peer, headers, body)
             ).layer(axum::extract::DefaultBodyLimit::max(512 * 1024 * 1024)))
             .leptos_routes_with_context(

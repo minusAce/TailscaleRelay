@@ -2,7 +2,7 @@
 set -euo pipefail
 
 engine_dir=$(cd "$(dirname "$0")" && pwd -P)
-build_dir=$(mktemp -d "${TAILSCALERELAY_TMP:-${TMPDIR:-/tmp}}/siderelay-engine.XXXXXX")
+build_dir=$(mktemp -d "${TAILSCALERELAY_TMP:-${TMPDIR:-/tmp}}/tailscalerelay-engine.XXXXXX")
 trap 'python3 -B -c "import shutil, sys; shutil.rmtree(sys.argv[1])" "$build_dir"' EXIT
 
 # Bypass Binaryen wasm-opt (version_123 fails in Docker with empty stderr on Rust 1.95 WASM output).
@@ -52,7 +52,7 @@ PY
     sqlx_env=(SQLX_OFFLINE=false "DATABASE_URL=sqlite:$sqlx_db")
 fi
 
-if [[ "${SIDERELAY_BUILD_PORTAL:-0}" == 1 ]]; then
+if [[ "${TAILSCALERELAY_BUILD_PORTAL:-0}" == 1 ]]; then
     (cd "$engine_dir/src-jas" && env LEPTOS_OUTPUT_NAME=jas "${sqlx_env[@]}" cargo leptos build --release)
     site_src=""
     for candidate in "$engine_dir/src-jas/target/site" "${CARGO_TARGET_DIR:-}/site"; do

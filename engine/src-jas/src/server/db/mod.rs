@@ -198,7 +198,7 @@ pub async fn insert_account(
     team_name: Option<&str>,
     crypto: &Crypto,
 ) -> sqlx::Result<()> {
-    if std::env::var_os("SIDERELAY_ENCRYPT_ACCOUNT_NAMES").is_some() {
+    if std::env::var_os("TAILSCALERELAY_ENCRYPT_ACCOUNT_NAMES").is_some() {
         let name_prefix = crypto.account_name_prefix(apple_id);
         let protected = crypto.protect_account_name(apple_id);
         // Resolve the stable account ID inside this statement, including concurrent reconnects.

@@ -277,7 +277,7 @@ pub(crate) async fn queue_install_with_app_id(
 
 pub fn routes(state: AppState) -> axum::Router {
     axum::Router::new()
-        .route("/api/siderelay/ipa/{action}", axum::routing::post(upload))
+        .route("/api/tailscalerelay/ipa/{action}", axum::routing::post(upload))
         .layer(axum::extract::DefaultBodyLimit::max(MAX_IPA))
         .with_state(state)
 }
@@ -296,7 +296,7 @@ async fn upload(
     let origin = format!("http://{host}");
     if !peer.ip().is_loopback()
         || header_value("origin").is_some_and(|value| value != origin)
-        || header_value("x-siderelay-action") != Some("catalogue")
+        || header_value("x-tailscalerelay-action") != Some("catalogue")
         || header_value("content-type") != Some("application/octet-stream")
     {
         return StatusCode::FORBIDDEN.into_response();
@@ -310,16 +310,16 @@ async fn upload(
             return Ok(Json(serde_json::to_value(info)?).into_response());
         }
         ensure!(action == "import", "Unknown IPA action.");
-        if let Some(expected) = header_value("x-siderelay-bundle") {
+        if let Some(expected) = header_value("x-tailscalerelay-bundle") {
             ensure!(info.bundle_id == expected, "The downloaded IPA has a different Bundle ID than the source lists.");
         }
-        if let Some(expected) = header_value("x-siderelay-version") {
+        if let Some(expected) = header_value("x-tailscalerelay-version") {
             ensure!(info.version.as_deref() == Some(expected), "The downloaded IPA has a different version than the source lists.");
         }
-        if let Some(expected) = header_value("x-siderelay-build") {
+        if let Some(expected) = header_value("x-tailscalerelay-build") {
             ensure!(info.build.as_deref() == Some(expected), "The downloaded IPA has a different build than the source lists.");
         }
-        let source = header_value("x-siderelay-source").filter(|id| Uuid::parse_str(id).is_ok());
+        let source = header_value("x-tailscalerelay-source").filter(|id| Uuid::parse_str(id).is_ok());
         let (package, _) = archive(&state, &bytes, info, source).await?;
         Ok::<Response, anyhow::Error>(Json(serde_json::to_value(package)?).into_response())
     }.await;

@@ -221,7 +221,7 @@ pub async fn usb_devices() -> anyhow::Result<Vec<UsbmuxdDevice>> {
 }
 
 pub async fn usb_installation_ready(device: &UsbmuxdDevice) -> bool {
-    let provider = device.to_provider(UsbmuxdAddr::default(), "SideRelay");
+    let provider = device.to_provider(UsbmuxdAddr::default(), "TailscaleRelay");
     matches!(tokio::time::timeout(USB_TIMEOUT, InstallationProxyClient::connect(&provider)).await, Ok(Ok(_)))
 }
 
@@ -238,7 +238,7 @@ pub async fn require_trusted_usb(udid: &str) -> anyhow::Result<()> {
 async fn usb_provider(udid: &str) -> Option<UsbmuxdProvider> {
     let expected = normalized_udid(udid);
     let device = usb_devices().await.ok()?.into_iter().find(|device| normalized_udid(&device.udid) == expected)?;
-    Some(device.to_provider(UsbmuxdAddr::default(), "SideRelay"))
+    Some(device.to_provider(UsbmuxdAddr::default(), "TailscaleRelay"))
 }
 
 enum DeviceConnection {
@@ -504,7 +504,7 @@ pub fn validate_pairing_bytes(bytes: &[u8]) -> anyhow::Result<()> {
 /// to a single Apple ID. Stable across runs so the persisted anisette identity
 /// matches the one the cached SPD/GsIdmsToken was minted against.
 pub fn account_storage_prefix(apple_id: &str, crypto: &Crypto) -> String {
-    if std::env::var_os("SIDERELAY_ENCRYPT_ACCOUNT_NAMES").is_some() {
+    if std::env::var_os("TAILSCALERELAY_ENCRYPT_ACCOUNT_NAMES").is_some() {
         return crypto.account_name_lookup(apple_id);
     }
     use sha2::{Digest, Sha256};
@@ -926,7 +926,7 @@ async fn prepare_signed_app(
             .team_selection(TeamSelection::First)
             .max_certs_behavior(MaxCertsBehavior::Error)
             .storage(Box::new(db_storage.clone()))
-            .machine_name("SideRelay".to_string())
+            .machine_name("TailscaleRelay".to_string())
             .extensions_behavior(ExtensionsBehaviorSelection::Fixed(if use_main_profile {
                 ExtensionsBehavior::ReuseMain
             } else { ExtensionsBehavior::RegisterAll }))
@@ -963,10 +963,10 @@ async fn prepare_signed_app(
     let identity = if existing_identity_only {
         let certs = sideloader.get_dev_session().list_ios_certs(&team).await.map_err(signing_error)?;
         CertificateIdentity::reuse(&team, &db_storage, apple_id, &certs).map_err(signing_error)?
-            .ok_or_else(|| anyhow::anyhow!("No active signing identity is saved for this Apple Account. Use an account with an existing SideRelay signing identity."))?
+            .ok_or_else(|| anyhow::anyhow!("No active signing identity is saved for this Apple Account. Use an account with an existing TailscaleRelay signing identity."))?
     } else {
         CertificateIdentity::retrieve(
-            "SideRelay", apple_id, sideloader.get_dev_session(), &team, &db_storage,
+            "TailscaleRelay", apple_id, sideloader.get_dev_session(), &team, &db_storage,
             &MaxCertsBehavior::<MaxCertsCallbackBox>::Error,
         ).await.map_err(signing_error)?
     };
@@ -1065,7 +1065,7 @@ pub async fn install_ipa(
     ).await?;
     // Recheck the transport after signing, so cable changes while signing take effect.
     let mut connection = DeviceConnection::open_for(device, crypto, usb_only).await?;
-    let afc_path = format!("PublicStaging/SideRelay-{}.ipa", uuid::Uuid::new_v4());
+    let afc_path = format!("PublicStaging/TailscaleRelay-{}.ipa", uuid::Uuid::new_v4());
 
     info!("Connecting AFC");
     let mut afc = connection.afc().await?;
@@ -1304,7 +1304,7 @@ mod usb_verification {
     #[tokio::test]
     #[ignore = "requires a trusted iPhone connected via USB and its UDID"]
     async fn trusted_usb_can_read_apps_staging_and_profiles() {
-        let udid = std::env::var("SIDERELAY_TEST_UDID").expect("Set SIDERELAY_TEST_UDID to a registered iPhone");
+        let udid = std::env::var("TAILSCALERELAY_TEST_UDID").expect("Set TAILSCALERELAY_TEST_UDID to a registered iPhone");
         let device = DeviceRow {
             id: "test-device".into(), name: "iPhone".into(), udid,
             // Deliberately no usable network pairing: any successful call must use USB.

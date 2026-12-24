@@ -1,21 +1,21 @@
 services:
-  siderelay:
-    image: siderelay:local
+  tailscalerelay:
+    image: tailscalerelay:local
     build: .
     init: true
     restart: unless-stopped
     network_mode: host
     environment:
-      SIDERELAY_WEB_PORT: "${SIDERELAY_PORT:-18785}"
+      TAILSCALERELAY_WEB_PORT: "${TAILSCALERELAY_PORT:-18785}"
       # Default anisette URL (can also be switched live in Settings -> Anisette Server):
       # - Public fallback (known working): https://ani.stikstore.app
       # - Local self-hosted container:     http://127.0.0.1:6969
-      SIDERELAY_ANISETTE_URL: "${SIDERELAY_ANISETTE_URL:-https://ani.stikstore.app}"
+      TAILSCALERELAY_ANISETTE_URL: "${TAILSCALERELAY_ANISETTE_URL:-https://ani.stikstore.app}"
       # Optional: override the LAN IP advertised for Wi-Fi pairing instead of auto-detecting:
-      # SIDERELAY_PAIR_IP: "192.168.1.50"
+      # TAILSCALERELAY_PAIR_IP: "192.168.1.50"
     volumes:
-      - siderelay_data:/var/lib/siderelay
-      - siderelay_secrets:/var/lib/siderelay-secrets
+      - tailscalerelay_data:/var/lib/tailscalerelay
+      - tailscalerelay_secrets:/var/lib/tailscalerelay-secrets
       # Optional: mount host usbmuxd for USB pairing:
       # - /var/run/usbmuxd:/var/run/usbmuxd
     read_only: true
@@ -44,6 +44,6 @@ services:
       - no-new-privileges:true
 
 volumes:
-  siderelay_data:
-  siderelay_secrets:
+  tailscalerelay_data:
+  tailscalerelay_secrets:
   anisette_data:

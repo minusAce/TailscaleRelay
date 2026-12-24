@@ -163,7 +163,7 @@ impl CertificateIdentity {
         if let Some((path, password)) = Self::local_archive(team)? {
             if let Some(archive) = Self::read_archive(&path)? {
                 let (private_key, certs) = Self::decode_archive(&archive, &password)
-                    .ok_or_else(|| report!("SideRelay could not open its saved signing identity. Restore the encrypted .p12 or the service key."))?;
+                    .ok_or_else(|| report!("TailscaleRelay could not open its saved signing identity. Restore the encrypted .p12 or the service key."))?;
                 for (entry, certificate) in &active {
                     if certs.iter().any(|der| entry.cert_content.as_ref().is_some_and(|c| c.as_ref() == der)) &&
                         Self::key_matches(&private_key, certificate)?
@@ -233,16 +233,16 @@ impl CertificateIdentity {
     }
 
     fn local_archive(team: &DeveloperTeam) -> Result<Option<(std::path::PathBuf, String)>, Report> {
-        let Some(directory) = std::env::var_os("SIDERELAY_ALTSERVER_CERTIFICATES_DIR") else {
+        let Some(directory) = std::env::var_os("TAILSCALERELAY_ALTSERVER_CERTIFICATES_DIR") else {
             return Ok(None);
         };
         if team.team_id.is_empty() || !team.team_id.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
             return Err(report!("Invalid team identifier for the local signing identity"));
         }
         let secret = if let Some(path) = std::env::var_os("JAS_SECRET_KEY_FILE") { std::fs::read_to_string(path).ok() } else { std::env::var("JAS_SECRET_KEY").ok() }
-            .ok_or_else(|| report!("SideRelay service key is missing. Its signing identity cannot be opened."))?;
-        let password = hex::encode(Sha256::digest(format!("SideRelay PKCS12/{}:{secret}", team.team_id)));
-        let path = std::path::PathBuf::from(directory).join(format!("{}-siderelay.p12", team.team_id));
+            .ok_or_else(|| report!("TailscaleRelay service key is missing. Its signing identity cannot be opened."))?;
+        let password = hex::encode(Sha256::digest(format!("TailscaleRelay PKCS12/{}:{secret}", team.team_id)));
+        let path = std::path::PathBuf::from(directory).join(format!("{}-tailscalerelay.p12", team.team_id));
         Ok(Some((path, password)))
     }
 
@@ -315,23 +315,23 @@ impl CertificateIdentity {
             os::macos::keychain::{CreateOptions, SecKeychain},
         };
         let keychain_path = path.with_extension("keychain-db");
-        let keychain_password = hex::encode(Sha256::digest(format!("SideRelay Keychain:{password}")));
+        let keychain_password = hex::encode(Sha256::digest(format!("TailscaleRelay Keychain:{password}")));
         let fingerprint = hex::encode_upper(Sha1::digest(cert));
         let _interaction = SecKeychain::disable_user_interaction()?;
         let mut keychain = if keychain_path.exists() {
             SecKeychain::open(&keychain_path)
         } else {
             CreateOptions::new().password(&keychain_password).create(&keychain_path)
-        }.map_err(|e| report!("Could not open the SideRelay signing keychain: {e}"))?;
+        }.map_err(|e| report!("Could not open the TailscaleRelay signing keychain: {e}"))?;
         keychain.unlock(Some(&keychain_password))
-            .map_err(|e| report!("Could not unlock the SideRelay signing keychain: {e}"))?;
+            .map_err(|e| report!("Could not unlock the TailscaleRelay signing keychain: {e}"))?;
 
         let find_identity = || -> Result<bool, Report> {
             let output = std::process::Command::new("/usr/bin/security")
                 .args(["find-identity", "-p", "codesigning"])
                 .arg(&keychain_path)
                 .output()
-                .map_err(|e| report!("Could not verify the SideRelay signing keychain: {e}"))?;
+                .map_err(|e| report!("Could not verify the TailscaleRelay signing keychain: {e}"))?;
             Ok(output.status.success() && String::from_utf8_lossy(&output.stdout)
                 .split_whitespace().any(|word| word == fingerprint))
         };
@@ -339,10 +339,10 @@ impl CertificateIdentity {
         if !find_identity()? {
             Pkcs12ImportOptions::new().passphrase(password).keychain(keychain)
                 .import(archive)
-                .map_err(|e| report!("Could not import the certificate and private key into the SideRelay keychain: {e}"))?;
+                .map_err(|e| report!("Could not import the certificate and private key into the TailscaleRelay keychain: {e}"))?;
         }
         if !find_identity()? {
-            return Err(report!("The Apple development certificate or its private key is missing from the SideRelay signing keychain."));
+            return Err(report!("The Apple development certificate or its private key is missing from the TailscaleRelay signing keychain."));
         }
         Ok(())
     }

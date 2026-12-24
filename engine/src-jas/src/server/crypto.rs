@@ -18,7 +18,7 @@ impl Crypto {
 
     pub fn account_name_lookup(&self, name: &str) -> String {
         let mut mac = <Hmac<sha2::Sha256> as hmac::KeyInit>::new_from_slice(&self.key).expect("valid HMAC key");
-        mac.update(b"SideRelay Apple Account lookup\0");
+        mac.update(b"TailscaleRelay Apple Account lookup\0");
         mac.update(name.as_bytes());
         hex::encode(mac.finalize().into_bytes())
     }
