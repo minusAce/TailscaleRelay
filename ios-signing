@@ -252,12 +252,12 @@ def activite():
                    NOT EXISTS (SELECT 1 FROM jobs newer WHERE newer.app_id=a.id AND newer.rowid>j.rowid) AS latest,
                    j.kind, j.status, j.error, j.started_at, j.finished_at, j.progress, j.stage
             FROM jobs AS j JOIN apps AS a ON a.id = j.app_id JOIN devices AS d ON d.id = a.device_id
-            WHERE {filtre}
+            WHERE {filter_sql}
             ORDER BY CASE j.status WHEN 'running' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END,
                      j.rowid DESC LIMIT 20
         """).fetchall()
         clearable, = db.execute(f"""
-            SELECT EXISTS (SELECT 1 FROM jobs AS j WHERE {filtre} AND j.status IN {ACTIVITE_TERMINEE})
+            SELECT EXISTS (SELECT 1 FROM jobs AS j WHERE {filter_sql} AND j.status IN {ACTIVITE_TERMINEE})
         """).fetchone()
         return {"jobs": [dict(row) for row in rows], "canClear": bool(clearable)}
 
@@ -412,7 +412,7 @@ def changer_connexion(mode, manuel=False):
                 """).fetchone()
                 if actif:
                     raise ValueError("Wait for the current signing jobs to finish.")
-        service = f"gui/{os.getuid()}/{IDENTIFIANT}"
+        service = f"gui/{os.getuid()}/{IDENTIFIER}"
         launchctl = ["/bin/launchctl"]
         local_launch_agent = DATA == ROOT / "data" or os.environ.get("TAILSCALERELAY_LEGACY_LAUNCH_AGENT") == "1"
         gere = local_launch_agent and subprocess.run(launchctl + ["print", service], stdout=subprocess.DEVNULL,
@@ -460,7 +460,7 @@ def servir(journal=False, no_mdns=False):
                     WHERE mdns_ip IS NOT NULL OR mdns_seen_at IS NOT NULL
                 """)
     ecrire_atomique(config, f"""[server]
-bind = "{HOTE}:{PORT}"
+bind = "{HOST}:{PORT}"
 log_level = "warn"
 
 [storage]
@@ -497,21 +497,21 @@ mdns_interface = ""
         "TAILSCALERELAY_IPA_INBOX_CONFIG": str(DATA / "ipa-inbox-folder"),
         "LEPTOS_OUTPUT_NAME": "jas",
         "LEPTOS_SITE_ROOT": str(SITE),
-        "LEPTOS_SITE_ADDR": f"{HOTE}:{PORT}",
+        "LEPTOS_SITE_ADDR": f"{HOST}:{PORT}",
         "TAILSCALERELAY_ENGINE_TOKEN": token(key),
     })
 
 
 def activer():
     prepare_data()
-    agent = Path.home() / "Library/LaunchAgents" / f"{IDENTIFIANT}.plist"
+    agent = Path.home() / "Library/LaunchAgents" / f"{IDENTIFIER}.plist"
     agent.parent.mkdir(exist_ok=True)
     domaine = f"gui/{os.getuid()}"
-    service = f"{domaine}/{IDENTIFIANT}"
+    service = f"{domaine}/{IDENTIFIER}"
     statut = subprocess.run(["/bin/launchctl", "print", service],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if statut.returncode == 0:
-        print(f"Service already enabled. http://{HOTE}:{PORT}")
+        print(f"Service already enabled. http://{HOST}:{PORT}")
         return
     with socket.socket() as test:
         if test.connect_ex((HOST, PORT)) == 0:
@@ -534,11 +534,11 @@ def activer():
         with agent.open("xb") as file_obj:
             plistlib.dump(definition, file_obj)
     subprocess.run(["/bin/launchctl", "bootstrap", domaine, str(agent)], check=True)
-    print(f"Service enabled for your macOS session. http://{HOTE}:{PORT}")
+    print(f"Service enabled for your macOS session. http://{HOST}:{PORT}")
 
 
 def desactiver():
-    agent = Path.home() / "Library/LaunchAgents" / f"{IDENTIFIANT}.plist"
+    agent = Path.home() / "Library/LaunchAgents" / f"{IDENTIFIER}.plist"
     if not agent.exists():
         print("Service inactif.")
         return
@@ -546,7 +546,7 @@ def desactiver():
         str(ROOT / "ios-signing"), "serve", "--journal"
     ]:
         raise ValueError("This file does not belong to TailscaleRelay.")
-    service = f"gui/{os.getuid()}/{IDENTIFIANT}"
+    service = f"gui/{os.getuid()}/{IDENTIFIER}"
     statut = subprocess.run(["/bin/launchctl", "print", service],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if statut.returncode == 0:
