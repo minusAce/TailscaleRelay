@@ -444,7 +444,7 @@ for _ in range(48):
     process = lldb.debugger.GetSelectedTarget().GetProcess()
     if process.IsValid() and process.GetProcessID() == {pid} and process.GetState() in (lldb.eStateStopped, lldb.eStateRunning):
         result = process.Detach()
-        print("SIDERELAY_DETACHED" if result.Success() else result.GetCString())
+        print("TAILSCALERELAY_DETACHED" if result.Success() else result.GetCString())
         break
     time.sleep(0.25)
 else:
@@ -455,7 +455,7 @@ else:
                                     "-o", f"device select {device}", "-o", "script lldb.debugger.SetAsync(False)",
                                     "-o", f"device process attach --pid {pid}", "-o", f"script exec({detach!r})"],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=True, timeout=35)
-        if "SIDERELAY_DETACHED" not in completed.stdout.splitlines():
+        if "TAILSCALERELAY_DETACHED" not in completed.stdout.splitlines():
             raise subprocess.CalledProcessError(1, "lldb", output=completed.stdout)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as error:
         try:
@@ -504,7 +504,7 @@ def provision(source, args, work):
 
     options = json.loads(args.options)
     udid = options.get("udid")
-    helper = Path(__file__).resolve().parent.parent / "MacOS" / "siderelay-identity"
+    helper = Path(__file__).resolve().parent.parent / "MacOS" / "tailscalerelay-identity"
     if args.action == "preflight":
         return diagnosis(source, udid, work, helper)
     p12 = Path(options["certificate"])
@@ -517,7 +517,7 @@ def provision(source, args, work):
     dest = Path(args.destination)
     if any(dest.resolve() == item.resolve() for item in (source, p12, *profiles)):
         raise ValueError("Choose a different output file to preserve the input files.")
-    with tempfile.TemporaryDirectory(prefix=".SideRelay-", dir=dest.parent) as folder:
+    with tempfile.TemporaryDirectory(prefix=".TailscaleRelay-", dir=dest.parent) as folder:
         staged = Path(folder) / "signed.ipa"
         result = imported(source, profiles, p12, password, udid, work, helper, staged)
         if result["ready"]:
@@ -546,7 +546,7 @@ def main():
     elif args.action == "jit":
         result = enable_jit(args.source, args.destination)
     else:
-        with tempfile.TemporaryDirectory(prefix="SideRelay-", dir=args.scratch) as tmp:
+        with tempfile.TemporaryDirectory(prefix="TailscaleRelay-", dir=args.scratch) as tmp:
             work = Path(tmp)
             if args.action in ("preflight", "check-imported"):
                 result = provision(source, args, work)
@@ -561,7 +561,7 @@ def main():
                 if dest.resolve() == source.resolve() and args.action != "download":
                     raise ValueError("Choose a different output file to keep the original IPA.")
                 # Stage the replacement next to its destination, so a failed write leaves the prior file intact.
-                with tempfile.TemporaryDirectory(prefix=".SideRelay-", dir=dest.parent) as stage:
+                with tempfile.TemporaryDirectory(prefix=".TailscaleRelay-", dir=dest.parent) as stage:
                     staged = Path(stage) / "prepared.ipa"
                     options = json.loads(args.options)
                     if args.action == "download":

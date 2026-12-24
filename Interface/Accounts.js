@@ -1,10 +1,10 @@
 (() => {
-    const pont = globalThis.sideRelayWebBridge ?? window.webkit.messageHandlers.signatureCompte;
+    const bridge = globalThis.tailscaleRelayWebBridge ?? window.webkit.messageHandlers.signatureCompte;
     const selecteur = "form:has(input[type=email]):has(input[type=password])";
 
-    async function ouvrirAppIDs(main, selection) {
+    async function openAppIDs(main, selection) {
         if (!main || main.querySelector(".sr-account-app-ids")) return;
-        const { requete, messageErreur, typeErreur } = globalThis.sideRelayJobs;
+        const { requete, messageErreur, typeErreur } = globalThis.tailscaleRelayJobs;
         const node = (tag, text, style) => {
             const element = document.createElement(tag);
             if (text) element.textContent = text;
@@ -154,89 +154,89 @@
         }
     }
 
-    function commandesDuCompte(cellule) {
-        const appIDs = cellule.querySelector(":scope > button.btn-secondary");
+    function accountActions(cell) {
+        const appIDs = cell.querySelector(":scope > button.btn-secondary");
         return {
             appIDs,
-            remove: cellule.querySelector("form button.btn-danger"),
+            remove: cell.querySelector("form button.btn-danger"),
         };
     }
 
-    function installerListe() {
+    function installList() {
         const table = document.querySelector("table.table:has(td.actions)");
         if (!table) return;
-        for (const ligne of table.tBodies[0]?.rows ?? []) {
-            const [adresse, equipe, actions] = ligne.cells;
+        for (const row of table.tBodies[0]?.rows ?? []) {
+            const [address, equipe, actions] = row.cells;
             actions?.querySelector("form:has(button.btn-warning)")?.remove();
             if (!actions?.classList.contains("actions") || actions.querySelector(".sr-account-menu")) continue;
-            if (Object.values(commandesDuCompte(actions)).some(b => !b)) continue;
+            if (Object.values(accountActions(actions)).some(b => !b)) continue;
 
-            const bouton = document.createElement("button");
-            bouton.type = "button";
-            bouton.className = "sr-account-menu";
-            bouton.textContent = "•••";
-            bouton.setAttribute("aria-label", "Account actions");
-            bouton.setAttribute("aria-haspopup", "menu");
-            bouton.title = "Account actions";
-            bouton.addEventListener("click", async evenement => {
-                if (!evenement.isTrusted || bouton.dataset.menuOpen) return;
-                const cadre = bouton.getBoundingClientRect();
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "sr-account-menu";
+            button.textContent = "•••";
+            button.setAttribute("aria-label", "Account actions");
+            button.setAttribute("aria-haspopup", "menu");
+            button.title = "Account actions";
+            button.addEventListener("click", async event => {
+                if (!event.isTrusted || button.dataset.menuOpen) return;
+                const cadre = button.getBoundingClientRect();
                 const disponibles = Object.fromEntries(
-                    Object.entries(commandesDuCompte(actions)).map(([nom, original]) => [
-                        nom, original && !original.disabled ? "1" : "0",
+                    Object.entries(accountActions(actions)).map(([name, original]) => [
+                        name, original && !original.disabled ? "1" : "0",
                     ])
                 );
-                bouton.dataset.menuOpen = "true";
+                button.dataset.menuOpen = "true";
                 try {
-                    const choix = await pont.postMessage({
+                    const choix = await bridge.postMessage({
                         action: "accountActions", x: String(cadre.left), y: String(cadre.bottom), ...disponibles,
                     });
                     if (!actions.isConnected || !Object.hasOwn(disponibles, choix) || disponibles[choix] !== "1") return;
-                    if (choix === "appIDs" && globalThis.sideRelayJobs) {
-                        void ouvrirAppIDs(actions.closest("main"), adresse.textContent.trim());
+                    if (choix === "appIDs" && globalThis.tailscaleRelayJobs) {
+                        void openAppIDs(actions.closest("main"), address.textContent.trim());
                         return;
                     }
-                    const original = commandesDuCompte(actions)[choix];
+                    const original = accountActions(actions)[choix];
                     if (original && !original.disabled) original.click();
                 } catch {
                     // The native menu can be retried after the local portal reconnects.
                 } finally {
-                    delete bouton.dataset.menuOpen;
+                    delete button.dataset.menuOpen;
                 }
             });
-            adresse.classList.add("sr-account-address");
+            address.classList.add("sr-account-address");
             equipe.classList.add("sr-account-team");
             actions.classList.add("sr-account-cell");
-            actions.append(bouton);
+            actions.append(button);
             table.classList.add("sr-account-list");
             table.setAttribute("role", "list");
             table.setAttribute("aria-label", "Connected Apple accounts");
-            ligne.setAttribute("role", "listitem");
+            row.setAttribute("role", "listitem");
             table.tBodies[0].setAttribute("role", "presentation");
-            for (const cellule of ligne.cells) cellule.setAttribute("role", "presentation");
+            for (const cell of row.cells) cell.setAttribute("role", "presentation");
         }
     }
 
-    function prefillReconnect(formulaire, accountID) {
-        const jobs = globalThis.sideRelayJobs;
-        if (!jobs || !accountID || !formulaire || formulaire.dataset.srReconnect) return;
-        formulaire.dataset.srReconnect = "loading";
+    function prefillReconnect(form, accountID) {
+        const jobs = globalThis.tailscaleRelayJobs;
+        if (!jobs || !accountID || !form || form.dataset.srReconnect) return;
+        form.dataset.srReconnect = "loading";
         jobs.requete("list_accounts").then(accounts => {
-            const identifiant = formulaire.querySelector("input[type=email]");
+            const identifiant = form.querySelector("input[type=email]");
             const account = accounts.find(item => item.id === accountID);
-            if (!formulaire.isConnected || !account) return;
-            formulaire.dataset.srReconnect = "ready";
-            formulaire.dataset.srReconnectLogin = account.apple_id;
+            if (!form.isConnected || !account) return;
+            form.dataset.srReconnect = "ready";
+            form.dataset.srReconnectLogin = account.apple_id;
             if (identifiant.value) return;
             identifiant.value = account.apple_id;
             identifiant.dispatchEvent(new Event("input", { bubbles: true }));
-            const titre = formulaire.closest(".card")?.querySelector("h2");
-            if (titre) titre.textContent = "Reconnect Apple Account";
-            formulaire.querySelector("input[type=password]").focus();
+            const title = form.closest(".card")?.querySelector("h2");
+            if (title) title.textContent = "Reconnect Apple Account";
+            form.querySelector("input[type=password]").focus();
         }).catch(() => {});
     }
 
-    function connecter(formulaire, soumettre) {
+    function connecter(form, soumettre) {
         const feedback = document.createElement("p");
         feedback.className = "sr-feedback";
         feedback.setAttribute("role", "status");
@@ -267,7 +267,7 @@
         const codeForm = dialog.querySelector("form");
         const code = codeForm.querySelector("input");
         const label = codeForm.querySelector("label");
-        const verifier = dialog.querySelector("button[type=submit]");
+        const verify = dialog.querySelector("button[type=submit]");
         const cancel = dialog.querySelector("button[type=button]");
         const methodOptions = dialog.querySelector(".sr-verification-methods");
         const methods = dialog.querySelector(".sr-verification-options");
@@ -276,7 +276,7 @@
         let key, busy = false;
 
         function request(action, values) {
-            return globalThis.sideRelayJobs.requete(action, values, AbortSignal.timeout(20000));
+            return globalThis.tailscaleRelayJobs.requete(action, values, AbortSignal.timeout(20000));
         }
 
         function method(title, action) {
@@ -303,7 +303,7 @@
                 ? "Apple didn’t accept that code. Try again or request a new code." : "");
             verificationError.hidden = !verificationError.textContent;
             codeForm.reset();
-            label.hidden = verifier.hidden = prompt.unknown;
+            label.hidden = verify.hidden = prompt.unknown;
             methodOptions.open = Boolean(prompt.unknown);
             methodOptions.querySelector("summary").textContent = prompt.unknown
                 ? "Choose a verification method" : "Didn’t get a code?";
@@ -325,7 +325,7 @@
         async function run(operation) {
             if (busy) return;
             busy = soumettre.disabled = true;
-            code.disabled = verifier.disabled = cancel.disabled = true;
+            code.disabled = verify.disabled = cancel.disabled = true;
             for (const button of methods.children) button.disabled = true;
             if (dialog.open) instructions.textContent = "Contacting Apple…";
             else feedback.textContent = "Signing in…";
@@ -342,7 +342,7 @@
             } finally {
                 busy = false;
                 soumettre.disabled = dialog.open;
-                code.disabled = verifier.disabled = cancel.disabled = false;
+                code.disabled = verify.disabled = cancel.disabled = false;
                 for (const button of methods.children) button.disabled = false;
                 if (dialog.open && !label.hidden) code.focus();
             }
@@ -373,12 +373,12 @@
             event.preventDefault();
             void answer({ "action[SubmitCode]": code.value });
         });
-        formulaire.addEventListener("submit", event => {
+        form.addEventListener("submit", event => {
             event.preventDefault();
             event.stopImmediatePropagation();
             if (dialog.open) return;
-            const appleID = formulaire.querySelector("input[type=email]");
-            const password = formulaire.querySelector("input[type=password]");
+            const appleID = form.querySelector("input[type=email]");
+            const password = form.querySelector("input[type=password]");
             void run(async () => {
                 const login = request("begin_login", { apple_id: appleID.value.trim(), password: password.value });
                 password.value = "";
@@ -391,122 +391,122 @@
 
     function installer() {
         if (location.pathname !== "/accounts" ||
-            (location.origin !== "http://127.0.0.1:18784" && !globalThis.sideRelayWebBridge)) return;
-        installerListe();
+            (location.origin !== "http://127.0.0.1:18784" && !globalThis.tailscaleRelayWebBridge)) return;
+        installList();
         const params = new URLSearchParams(location.search);
         const accountIDs = params.get("appIDs");
         const main = document.querySelector("main.main-content");
-        if (main && accountIDs && globalThis.sideRelayJobs) {
-            void ouvrirAppIDs(main, accountIDs);
+        if (main && accountIDs && globalThis.tailscaleRelayJobs) {
+            void openAppIDs(main, accountIDs);
         }
 
-        const formulaire = document.querySelector(selecteur);
-        const soumettre = formulaire?.querySelector("button[type=submit]");
+        const form = document.querySelector(selecteur);
+        const soumettre = form?.querySelector("button[type=submit]");
         if (!soumettre) return;
-        prefillReconnect(formulaire, params.get("reconnect"));
-        const libelle = [...soumettre.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim() === "Sign In");
-        if (libelle) libelle.textContent = "Sign In with Apple";
-        const panel = formulaire.closest(".card");
-        const titre = panel?.querySelector("h2");
-        const comptes = document.querySelector(".sr-account-list tbody tr")?.closest(".card");
-        if (document.documentElement.dataset.srView === "app" && comptes
-            && titre && !params.has("reconnect") && !panel.classList.contains("sr-account-connect")) {
+        prefillReconnect(form, params.get("reconnect"));
+        const labelText = [...soumettre.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim() === "Sign In");
+        if (labelText) labelText.textContent = "Sign In with Apple";
+        const panel = form.closest(".card");
+        const title = panel?.querySelector("h2");
+        const accounts = document.querySelector(".sr-account-list tbody tr")?.closest(".card");
+        if (document.documentElement.dataset.srView === "app" && accounts
+            && title && !params.has("reconnect") && !panel.classList.contains("sr-account-connect")) {
             const toggle = document.createElement("button");
             toggle.type = "button";
             toggle.textContent = "Connect an Apple Account";
             toggle.className = "sr-device-options-disclosure";
             toggle.setAttribute("aria-expanded", "false");
-            formulaire.id ||= "sr-apple-account-form";
-            toggle.setAttribute("aria-controls", formulaire.id);
+            form.id ||= "sr-apple-account-form";
+            toggle.setAttribute("aria-controls", form.id);
             toggle.addEventListener("click", () => {
                 const expanded = toggle.getAttribute("aria-expanded") === "true";
                 toggle.setAttribute("aria-expanded", String(!expanded));
-                if (!expanded) formulaire.querySelector("input[type=email]")?.focus();
+                if (!expanded) form.querySelector("input[type=email]")?.focus();
             });
             panel.classList.add("sr-account-connect");
-            titre.replaceChildren(toggle);
-            if (comptes.parentElement === panel.parentElement && comptes !== panel) comptes.after(panel);
+            title.replaceChildren(toggle);
+            if (accounts.parentElement === panel.parentElement && accounts !== panel) accounts.after(panel);
         }
-        if (globalThis.sideRelayWebBridge) {
-            if (titre?.textContent === "Add Apple ID") titre.textContent = "Connect an Apple Account";
-            if (!formulaire.hasAttribute("data-sr-web-sign-in")) {
-                formulaire.setAttribute("data-sr-web-sign-in", "");
-                connecter(formulaire, soumettre);
+        if (globalThis.tailscaleRelayWebBridge) {
+            if (title?.textContent === "Add Apple ID") title.textContent = "Connect an Apple Account";
+            if (!form.hasAttribute("data-sr-web-sign-in")) {
+                form.setAttribute("data-sr-web-sign-in", "");
+                connecter(form, soumettre);
             }
             return;
         }
-        if (formulaire.querySelector("[data-signature-compte]")) return;
-        if (titre?.textContent === "Add Apple ID") titre.textContent = "Connect an Apple Account";
+        if (form.querySelector("[data-signature-compte]")) return;
+        if (title?.textContent === "Add Apple ID") title.textContent = "Connect an Apple Account";
 
         const zone = document.createElement("div");
         zone.dataset.signatureCompte = "";
         zone.className = "sr-account-actions";
-        const ligne = document.createElement("div");
-        ligne.className = "sr-keychain-row";
+        const row = document.createElement("div");
+        row.className = "sr-keychain-row";
         const choix = document.createElement("input");
         choix.type = "checkbox";
-        const texte = document.createElement("label");
-        texte.append(choix, "Save credentials in Keychain");
-        const bouton = document.createElement("button");
-        bouton.type = "button";
-        bouton.className = "sr-secondary";
-        bouton.textContent = "Fill from Keychain";
-        bouton.hidden = true;
-        const statut = document.createElement("p");
-        statut.className = "hint";
-        statut.setAttribute("role", "status");
-        ligne.append(texte, bouton);
-        zone.append(ligne, statut);
-        const indication = formulaire.querySelector("p.hint");
+        const text = document.createElement("label");
+        text.append(choix, "Save credentials in Keychain");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "sr-secondary";
+        button.textContent = "Fill from Keychain";
+        button.hidden = true;
+        const status = document.createElement("p");
+        status.className = "hint";
+        status.setAttribute("role", "status");
+        row.append(text, button);
+        zone.append(row, status);
+        const indication = form.querySelector("p.hint");
         if (indication) indication.style.display = "none";
         soumettre.before(zone);
         // Keep the Leptos submit node in its original position for hydration and updates.
         soumettre.classList.add("sr-apple-submit");
 
-        pont.postMessage({ action: "status" }).then(reponse => {
-            if (reponse.saved) bouton.hidden = false;
+        bridge.postMessage({ action: "status" }).then(response => {
+            if (response.saved) button.hidden = false;
         }).catch(() => {});
 
-        bouton.addEventListener("click", async evenement => {
-            if (!evenement.isTrusted) return;
+        button.addEventListener("click", async event => {
+            if (!event.isTrusted) return;
             try {
-                const compte = await pont.postMessage({ action: "fill" });
-                if (!formulaire.isConnected) return;
-                const reconnectLogin = formulaire.dataset.srReconnectLogin;
-                if (reconnectLogin && compte.login.toLowerCase() !== reconnectLogin.toLowerCase()) {
-                    statut.textContent = "The saved credentials belong to a different Apple Account.";
+                const account = await bridge.postMessage({ action: "fill" });
+                if (!form.isConnected) return;
+                const reconnectLogin = form.dataset.srReconnectLogin;
+                if (reconnectLogin && account.login.toLowerCase() !== reconnectLogin.toLowerCase()) {
+                    status.textContent = "The saved credentials belong to a different Apple Account.";
                     return;
                 }
-                const identifiant = formulaire.querySelector("input[type=email]");
-                const motDePasse = formulaire.querySelector("input[type=password]");
-                identifiant.value = compte.login;
+                const identifiant = form.querySelector("input[type=email]");
+                const password = form.querySelector("input[type=password]");
+                identifiant.value = account.login;
                 identifiant.dispatchEvent(new Event("input", { bubbles: true }));
-                motDePasse.value = compte.password;
-                motDePasse.dispatchEvent(new Event("input", { bubbles: true }));
-                statut.textContent = "";
+                password.value = account.password;
+                password.dispatchEvent(new Event("input", { bubbles: true }));
+                status.textContent = "";
                 soumettre.focus();
             } catch {
-                statut.textContent = "Could not read the saved account from Keychain.";
+                status.textContent = "Could not read the saved account from Keychain.";
             }
         });
 
-        formulaire.addEventListener("submit", evenement => {
-            if (!evenement.isTrusted || !choix.checked || !formulaire.checkValidity()) return;
-            const login = formulaire.querySelector("input[type=email]").value;
-            const password = formulaire.querySelector("input[type=password]").value;
-            pont.postMessage({ action: "save", login, password }).then(() => {
-                bouton.hidden = false;
-                statut.textContent = "Credentials saved in Keychain.";
+        form.addEventListener("submit", event => {
+            if (!event.isTrusted || !choix.checked || !form.checkValidity()) return;
+            const login = form.querySelector("input[type=email]").value;
+            const password = form.querySelector("input[type=password]").value;
+            bridge.postMessage({ action: "save", login, password }).then(() => {
+                button.hidden = false;
+                status.textContent = "Credentials saved in Keychain.";
             }).catch(() => {
-                statut.textContent = "Could not save the account in Keychain.";
+                status.textContent = "Could not save the account in Keychain.";
             });
         }, { capture: true });
-        connecter(formulaire, soumettre);
+        connecter(form, soumettre);
     }
 
     new MutationObserver(installer).observe(document.body, { childList: true, subtree: true, characterData: true });
     new MutationObserver(installer).observe(document.documentElement, { attributes: true, attributeFilter: ["data-sr-view"] });
-    window.addEventListener("siderelay:jobs-ready", installer);
+    window.addEventListener("tailscalerelay:jobs-ready", installer);
     window.addEventListener("popstate", installer);
     installer();
 })();

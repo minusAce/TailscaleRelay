@@ -33,12 +33,12 @@ from . import EngineAccess
 from .IPAComponents import MAX_COMPONENTS_SIZE
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = Path(os.environ["SIDERELAY_DATA_DIR"])
-SECRETS = Path(os.environ.get("SIDERELAY_SECRETS_DIR", "/var/lib/siderelay-secrets"))
+DATA = Path(os.environ["TAILSCALERELAY_DATA_DIR"])
+SECRETS = Path(os.environ.get("TAILSCALERELAY_SECRETS_DIR", "/var/lib/tailscalerelay-secrets"))
 ENGINE_PORT = 18784
 PAIRING = DockerPairing.PairingSession(ENGINE_PORT)
-PORT = int(os.environ.get("SIDERELAY_WEB_PORT", "8080"))
-PREFIX = "/_siderelay/"
+PORT = int(os.environ.get("TAILSCALERELAY_WEB_PORT", "8080"))
+PREFIX = "/_tailscalerelay/"
 BUFFER = 1024 * 1024
 SCRIPTS = ("Web", "IPA", "Pairing", "Accounts", "IPABatches", "Library", "Tools")
 ASSETS = {f"{name}.js": "text/javascript; charset=utf-8" for name in SCRIPTS} | {
@@ -60,7 +60,7 @@ UUID = r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
 PACKAGE = r"(?:[0-9a-f]{32}|[0-9a-f]{64})"
 SETUP = DATA / "web-setup.json"
 SETUP_LOCK = threading.Lock()
-MDNS_ENABLED = os.environ.get("SIDERELAY_MDNS", "1") == "1"
+MDNS_ENABLED = os.environ.get("TAILSCALERELAY_MDNS", "1") == "1"
 with (ROOT / "Interface" / "Info.plist").open("rb") as stream:
     BUNDLE = plistlib.load(stream)
 
@@ -100,7 +100,7 @@ def library(data):
 
 
 def database(write=False):
-    connection = sqlite3.connect((DATA / "siderelay.db").as_uri() + ("?mode=rw" if write else "?mode=ro"),
+    connection = sqlite3.connect((DATA / "tailscalerelay.db").as_uri() + ("?mode=rw" if write else "?mode=ro"),
                                  uri=True, timeout=4)
     return closing(DockerSecurity.account_reader(connection, SECRETS / "service-key"))
 
@@ -198,12 +198,12 @@ def setup(action, data):
 def replace_certificate(data):
     token = field(data, "token", UUID)
     serial = field(data, "serial", r"[0-9a-fA-F]{1,80}")
-    message = f"SideRelay certificate replacement\n{token}\n{serial}".encode()
+    message = f"TailscaleRelay certificate replacement\n{token}\n{serial}".encode()
     approval = hmac.digest(DockerSecurity.read_secret(SECRETS / "service-key"), message, "sha256").hex()
     with closing(http.client.HTTPConnection("127.0.0.1", ENGINE_PORT, timeout=120)) as engine:
         engine.request("POST", "/api/replace_certificate11318273670462819093", urlencode({"token": token, "serial": serial}),
                        {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json",
-                        "X-SideRelay-Approval": approval, **EngineAccess.headers()})
+                        "X-TailscaleRelay-Approval": approval, **EngineAccess.headers()})
         with engine.getresponse() as response:
             data = response.read(64 * 1024)
             if response.status != 200:
@@ -220,7 +220,7 @@ def replace_certificate(data):
 
 
 def inbox_settings(action, data):
-    default = Path(os.environ["SIDERELAY_IPA_INBOX_DIR"])
+    default = Path(os.environ["TAILSCALERELAY_IPA_INBOX_DIR"])
     preference = DATA / "ipa-inbox-folder"
     if action == "resetIPAInbox":
         preference.unlink(missing_ok=True)
@@ -244,10 +244,10 @@ def inbox_settings(action, data):
 
 
 def host_request(method, resource, data=None):
-    if os.environ.get("SIDERELAY_HOST_DISCOVERY") != "1" or not (token := os.environ.get("SIDERELAY_DISCOVERY_TOKEN")):
+    if os.environ.get("TAILSCALERELAY_HOST_DISCOVERY") != "1" or not (token := os.environ.get("TAILSCALERELAY_DISCOVERY_TOKEN")):
         return None
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-    port = int(os.environ.get("SIDERELAY_DISCOVERY_PORT", "18786"))
+    port = int(os.environ.get("TAILSCALERELAY_DISCOVERY_PORT", "18786"))
     with closing(http.client.HTTPConnection("host.docker.internal", port, timeout=10)) as host:
         host.request(method, resource, json.dumps(data) if data is not None else None, headers)
         with host.getresponse() as response:
@@ -309,7 +309,7 @@ def filter_paired_devices(detected, registered):
     usb["devices"] = [device for device in usb["devices"] if device["id"].replace("-", "").lower() not in known_ids]
 
 def install_device_versions():
-    headers = {"X-SideRelay-Device": "1"}
+    headers = {"X-TailscaleRelay-Device": "1"}
 
     def read(action):
         try:
@@ -373,7 +373,7 @@ def bridge(data):
             return DockerPairing.handle(PAIRING, action, data)
         return host_request("POST", "/pair", data) or {"stage": "startFailed"}
     if action == "installLogs":
-        return ArchiveIPA.jobs(DATA / "siderelay.db", field(data, "jobID", UUID) if data.get("jobID") else None)
+        return ArchiveIPA.jobs(DATA / "tailscalerelay.db", field(data, "jobID", UUID) if data.get("jobID") else None)
     if action == "ipaLibrary":
         return library(data)
     if action == "discardInstallAttempt":
@@ -467,13 +467,13 @@ class Portal(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def pairing_helper(self):
-        token = os.environ.get("SIDERELAY_DISCOVERY_TOKEN", "")
+        token = os.environ.get("TAILSCALERELAY_DISCOVERY_TOKEN", "")
         return (
             self.command == "POST" and self.path == PAIRING_ROUTE
             and self.headers.get("Origin") is None
             and self.headers.get_content_type() == "application/x-www-form-urlencoded"
             and re.fullmatch(r"[0-9a-f]{64}", token)
-            and hmac.compare_digest(self.headers.get("X-SideRelay-Pairing-Bridge", "").encode(), token.encode())
+            and hmac.compare_digest(self.headers.get("X-TailscaleRelay-Pairing-Bridge", "").encode(), token.encode())
         )
 
     def send_file(self, path, content_type, filename=None):
@@ -540,8 +540,8 @@ class Portal(BaseHTTPRequestHandler):
 
     def relay(self):
         headers = {key: self.headers[key] for key in (
-            "Content-Type", "Accept", "X-SideRelay-Action", "X-SideRelay-App-IDs",
-            "X-SideRelay-Device", "X-SideRelay-Documents", "X-SideRelay-Library", "X-SideRelay-Recovery",
+            "Content-Type", "Accept", "X-TailscaleRelay-Action", "X-TailscaleRelay-App-IDs",
+            "X-TailscaleRelay-Device", "X-TailscaleRelay-Documents", "X-TailscaleRelay-Library", "X-TailscaleRelay-Recovery",
         ) if key in self.headers}
         size = self.body_length(IPALibrary.IPA_BYTES + 1024 * 1024)
         headers["Content-Length"] = str(size)
@@ -572,7 +572,7 @@ class Portal(BaseHTTPRequestHandler):
                     shutil.copyfileobj(response, self.wfile, BUFFER)
 
     def backup(self, action):
-        password = base64.b64decode(field({"password": self.headers.get("X-SideRelay-Password")}, "password",
+        password = base64.b64decode(field({"password": self.headers.get("X-TailscaleRelay-Password")}, "password",
                                           r"[A-Za-z0-9+/=]{4,4096}"), validate=True)
         scratch = IPALibrary.private_work(DATA)
         with tempfile.TemporaryFile(dir=scratch) as plain, tempfile.TemporaryFile(dir=scratch) as encrypted:
@@ -581,7 +581,7 @@ class Portal(BaseHTTPRequestHandler):
                     Backup.command(db, DATA, ENGINE_PORT, action, plain)
                 plain.seek(0)
                 BackupCrypto.encrypt(plain, encrypted, password)
-                self.headers_for(200, encrypted.tell(), "application/octet-stream", "SideRelay.siderelaybackup")
+                self.headers_for(200, encrypted.tell(), "application/octet-stream", "TailscaleRelay.tailscalerelaybackup")
                 encrypted.seek(0)
                 shutil.copyfileobj(encrypted, self.wfile, BUFFER)
                 return
@@ -623,7 +623,7 @@ class Portal(BaseHTTPRequestHandler):
             with target.open("rb") as stream:
                 self.reply(200, IPALibrary.upload_archive(stream, ENGINE_PORT, target.stat().st_size))
         else:
-            self.send_file(target, "application/octet-stream", "SideRelay-prepared.ipa")
+            self.send_file(target, "application/octet-stream", "TailscaleRelay-prepared.ipa")
 
     def import_build(self, workspace):
         _, roots = self.upload_files(workspace, IPALibrary.IPA_BYTES)
@@ -654,7 +654,7 @@ class Portal(BaseHTTPRequestHandler):
                 for entry in sorted(source.glob("*.ipa")):
                     if entry.is_file() and not entry.is_symlink():
                         archive.write(entry, entry.name)
-            self.send_file(path, "application/zip", "SideRelay-signed-IPAs.zip")
+            self.send_file(path, "application/zip", "TailscaleRelay-signed-IPAs.zip")
 
     def download_ipa(self, package):
         with database() as db:
@@ -715,7 +715,7 @@ class Portal(BaseHTTPRequestHandler):
             return self.signed_batch(batch[1])
         if self.command in ("GET", "HEAD") and (package := re.fullmatch(r"ipa/(" + PACKAGE + ")", endpoint)):
             return self.download_ipa(package[1])
-        if self.command == "POST" and self.headers.get("X-SideRelay-Web") == "1":
+        if self.command == "POST" and self.headers.get("X-TailscaleRelay-Web") == "1":
             if endpoint == "bridge":
                 return self.reply(200, bridge(self.object_body()))
             if endpoint in ("workshop", "import-build"):
@@ -743,9 +743,9 @@ def main():
     os.umask(0o077)
     key_path, access = DockerSecurity.prepare(DATA, SECRETS)
     os.environ["JAS_SECRET_KEY_FILE"] = str(key_path)
-    os.environ["SIDERELAY_ENCRYPT_ACCOUNT_NAMES"] = "1"
-    Path(os.environ["SIDERELAY_IPA_INBOX_DIR"]).mkdir(exist_ok=True)
-    if not SETUP.exists() and not (DATA / "siderelay.db").exists():
+    os.environ["TAILSCALERELAY_ENCRYPT_ACCOUNT_NAMES"] = "1"
+    Path(os.environ["TAILSCALERELAY_IPA_INBOX_DIR"]).mkdir(exist_ok=True)
+    if not SETUP.exists() and not (DATA / "tailscalerelay.db").exists():
         write_preference(SETUP, json.dumps({"step": 0}))
     args = [sys.executable, "-B", str(ROOT / "ios-signing"), "serve"]
     if not MDNS_ENABLED:
@@ -758,7 +758,7 @@ def main():
 
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, stop)
-    with ThreadingHTTPServer((os.environ.get("SIDERELAY_WEB_BIND", "0.0.0.0"), PORT), Portal) as server:
+    with ThreadingHTTPServer((os.environ.get("TAILSCALERELAY_WEB_BIND", "0.0.0.0"), PORT), Portal) as server:
         server.access = access
         server.timeout = 0.5
         with subprocess.Popen(args) as engine:

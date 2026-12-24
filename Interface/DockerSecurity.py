@@ -146,7 +146,7 @@ def prepare(data, directory):
     if directory.resolve().is_relative_to(data.resolve()):
         raise ValueError("TailscaleRelay needs separate data and secret directories.")
     path, legacy = directory / "service-key", data / "secret-key"
-    database = data / "siderelay.db"
+    database = data / "tailscalerelay.db"
     old = read_secret(legacy) if legacy.exists() or legacy.is_symlink() else None
     if path.exists() or path.is_symlink():
         key = read_secret(path)
@@ -173,7 +173,7 @@ def prepare(data, directory):
 
 
 class PortalAccess:
-    cookie = "siderelay_session"
+    cookie = "tailscalerelay_session"
     lifetime = 12 * 60 * 60
 
     def __init__(self, password):

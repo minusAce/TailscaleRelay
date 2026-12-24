@@ -1,7 +1,7 @@
 (() => {
-    if (location.origin !== "http://127.0.0.1:18784" && !globalThis.sideRelayWebBridge) return;
-    const pont = globalThis.sideRelayWebBridge ?? window.webkit.messageHandlers.signatureCompte;
-    const demande = (action, valeurs = {}) => pont.postMessage({ action, ...valeurs });
+    if (location.origin !== "http://127.0.0.1:18784" && !globalThis.tailscaleRelayWebBridge) return;
+    const bridge = globalThis.tailscaleRelayWebBridge ?? window.webkit.messageHandlers.signatureCompte;
+    const request = (action, valeurs = {}) => bridge.postMessage({ action, ...valeurs });
     const progression = {
         starting: ["Starting pairing…", ""],
         usbConnect: ["Connecting by USB…", "Keep the iPhone unlocked. Tap Trust if the iPhone asks."],
@@ -51,13 +51,13 @@
         return o;
     }
 
-    async function ouvrir({ mode, appareil, adresses, adresse, connexion }) {
+    async function open({ mode, device, addresses, address, connection }) {
         if (document.querySelector(".sr-pair-dialog[open]")) return;
         const boite = node("dialog", "", "sr-pair-dialog");
-        const nom = appareil?.name;
-        const titre = node("h2", nom ? `Pair ${nom}` : "Pair an iPhone");
-        titre.id = "sr-pair-title";
-        boite.setAttribute("aria-labelledby", titre.id);
+        const name = device?.name;
+        const title = node("h2", name ? `Pair ${nom}` : "Pair an iPhone");
+        title.id = "sr-pair-title";
+        boite.setAttribute("aria-labelledby", title.id);
         const intro = node("p", mode === "usb"
             ? "Keep the iPhone plugged in and unlocked. Tap Trust if it asks."
             : "Wi-Fi pairing requires iOS 27 or later. Keep the iPhone unlocked and on the same network as TailscaleRelay.", "sr-pair-intro");
@@ -66,17 +66,17 @@
         const choix = node("select");
         choix.required = true;
         choix.append(option("Select your iPhone…", ""));
-        const texte = node("p", "", "sr-pair-hint");
-        const champ = node("input");
-        champ.type = "text";
-        champ.inputMode = "decimal";
-        champ.placeholder = "iPhone’s IPv4 address";
-        champ.setAttribute("aria-label", "iPhone’s IPv4 address");
-        champ.autocomplete = "off";
+        const text = node("p", "", "sr-pair-hint");
+        const field = node("input");
+        field.type = "text";
+        field.inputMode = "decimal";
+        field.placeholder = "iPhone’s IPv4 address";
+        field.setAttribute("aria-label", "iPhone’s IPv4 address");
+        field.autocomplete = "off";
         const manuel = "manual";
         const local = "wifi-source";
-        const config = new Map(adresses.map(e => [e.address, e]));
-        const ordre = connexion === "tailscale" ? ["tailscale", "wifi"] : ["wifi", "tailscale"];
+        const config = new Map(addresses.map(e => [e.address, e]));
+        const ordre = connection === "tailscale" ? ["tailscale", "wifi"] : ["wifi", "tailscale"];
         for (const source of ordre) {
             const texteMode = source === "tailscale" ? "Tailscale" : "Local network";
             for (const a of config.values()) {
@@ -85,14 +85,14 @@
             if (source === "wifi" && mode === "wifi") choix.append(option("Local network · use the address from pairing", local));
         }
         choix.append(option("Enter an IP address manually…", manuel));
-        const preferees = adresses.filter(a => a.source === ordre[0]);
-        if (adresse && config.has(adresse)) choix.value = adresse;
-        else if (mode === "usb" && new Set(adresses.map(a => a.name?.replace(/[^a-z0-9]/gi, "").toLowerCase())).size > 1) choix.value = "";
+        const preferees = addresses.filter(a => a.source === ordre[0]);
+        if (address && config.has(address)) choix.value = address;
+        else if (mode === "usb" && new Set(addresses.map(a => a.name?.replace(/[^a-z0-9]/gi, "").toLowerCase())).size > 1) choix.value = "";
         else if (preferees.length === 1) choix.value = preferees[0].address;
-        else if (adresses.length === 1) choix.value = adresses[0].address;
-        else if (mode === "wifi" && !adresses.length) choix.value = local;
+        else if (addresses.length === 1) choix.value = addresses[0].address;
+        else if (mode === "wifi" && !addresses.length) choix.value = local;
         label.append(choix);
-        section.append(label, champ, texte);
+        section.append(label, field, text);
         const simplified = document.createElement("input");
         simplified.type = "checkbox";
         if (mode === "usb") {
@@ -101,68 +101,68 @@
             section.append(option);
         }
         function expliquer() {
-            champ.hidden = choix.value !== manuel;
+            field.hidden = choix.value !== manuel;
             const source = config.get(choix.value)?.source;
-            texte.textContent = source === "tailscale"
+            text.textContent = source === "tailscale"
                 ? "For installs away from home. Keep Tailscale connected on your iPhone."
                 : source === "wifi" || choix.value === local
                     ? "For installs on this local network."
                     : choix.value === manuel ? "Enter the iPhone’s IPv4 address."
-                    : connexion === "tailscale" && !preferees.length
+                    : connection === "tailscale" && !preferees.length
                         ? "No Tailscale address found. Connect Tailscale on the iPhone, or select a local connection."
-                        : mode === "usb" && !adresses.length
+                        : mode === "usb" && !addresses.length
                             ? "Keep the iPhone on the same local network as TailscaleRelay or connect Tailscale. Scan again to find its address."
                             : "Choose the connection for the iPhone you’re pairing.";
         }
         choix.addEventListener("change", expliquer);
         expliquer();
 
-        const resultat = node("div", "", "sr-pair-result");
-        resultat.setAttribute("role", "status");
-        resultat.tabIndex = -1;
-        const etat = node("h3");
+        const result = node("div", "", "sr-pair-result");
+        result.setAttribute("role", "status");
+        result.tabIndex = -1;
+        const state = node("h3");
         const message = node("p");
         const pin = node("output", "", "sr-pair-code");
         pin.setAttribute("aria-label", "Pairing code");
-        resultat.append(etat, pin, message);
-        resultat.hidden = true;
+        result.append(state, pin, message);
+        result.hidden = true;
         pin.hidden = true;
         let minuterie;
         let fermeture = false;
         let dernierEtat = "";
         const actions = node("div", "", "sr-pair-actions");
-        const quitter = button("Cancel", fermer);
+        const quitter = button("Cancel", close);
         const commencer = button(mode === "usb" ? "Pair via USB" : "Start Wi-Fi Pairing", () => lancer(false), true);
-        const reprendre = button("Try Again", () => lancer(false), true);
-        const verifier = button("Retry Connection", () => lancer(true), true);
-        const terminer = button("Done", async () => {
-            await fermer();
+        const resume = button("Try Again", () => lancer(false), true);
+        const verify = button("Retry Connection", () => lancer(true), true);
+        const finish = button("Done", async () => {
+            await close();
             location.reload();
         }, true);
-        reprendre.hidden = verifier.hidden = terminer.hidden = true;
-        actions.append(quitter, commencer, reprendre, verifier, terminer);
-        boite.append(titre, intro, section, resultat, actions);
+        resume.hidden = verify.hidden = finish.hidden = true;
+        actions.append(quitter, commencer, resume, verify, finish);
+        boite.append(title, intro, section, result, actions);
         document.body.append(boite);
         boite.addEventListener("cancel", event => {
             event.preventDefault();
-            if (!quitter.hidden && !quitter.disabled) void fermer();
+            if (!quitter.hidden && !quitter.disabled) void close();
         });
         boite.showModal();
 
-        async function fermer() {
+        async function close() {
             if (fermeture) return;
             fermeture = true;
             clearTimeout(minuterie);
             quitter.disabled = true;
-            try { await demande("closePairing"); }
+            try { await request("closePairing"); }
             catch { /* The helper stops if the app closes, and has its own timeout. */ }
             boite.close();
             boite.remove();
         }
 
-        function afficher(donnees) {
+        function show(data) {
             if (fermeture || !boite.isConnected) return;
-            const stage = donnees?.stage;
+            const stage = data?.stage;
             if (stage === dernierEtat) return;
             dernierEtat = stage;
             const enCours = Object.hasOwn(progression, stage);
@@ -171,57 +171,57 @@
             const messages = succes
                 ? [stage === "added" ? "iPhone added" : "iPhone already added", "You’ll find it under My Devices."]
                 : progression[stage] || erreurs[stage] || erreurs.startFailed;
-            resultat.hidden = false;
-            resultat.dataset.state = enCours ? "working" : succes ? "success" : "error";
-            etat.textContent = messages[0];
+            result.hidden = false;
+            result.dataset.state = enCours ? "working" : succes ? "success" : "error";
+            state.textContent = messages[0];
             message.textContent = messages[1];
             pin.hidden = stage !== "wifiCode";
-            pin.textContent = stage === "wifiCode" ? donnees.code : "";
+            pin.textContent = stage === "wifiCode" ? data.code : "";
             section.hidden = enCours || succes;
             intro.hidden = enCours || succes;
             quitter.hidden = succes || stage === "verifying";
             quitter.textContent = enCours ? "Cancel" : "Close";
             commencer.hidden = true;
-            reprendre.hidden = enCours || succes || avecCle;
-            verifier.hidden = !avecCle;
-            terminer.hidden = !succes;
-            if (succes) terminer.focus();
-            else if (!enCours) (avecCle ? verifier : reprendre).focus();
-            else if (stage === "verifying") resultat.focus();
+            resume.hidden = enCours || succes || avecCle;
+            verify.hidden = !avecCle;
+            finish.hidden = !succes;
+            if (succes) finish.focus();
+            else if (!enCours) (avecCle ? verify : resume).focus();
+            else if (stage === "verifying") result.focus();
         }
 
         async function suivre() {
             try {
-                const etat = await demande("pairingStatus");
+                const state = await request("pairingStatus");
                 if (fermeture) return;
-                afficher(etat);
-                if (Object.hasOwn(progression, etat.stage)) minuterie = setTimeout(suivre, 450);
-            } catch { afficher({ stage: "startFailed" }); }
+                show(state);
+                if (Object.hasOwn(progression, state.stage)) minuterie = setTimeout(suivre, 450);
+            } catch { show({ stage: "startFailed" }); }
         }
 
         async function lancer(reessai) {
             if (!choix.reportValidity()) return;
-            const address = choix.value === local ? "" : choix.value === manuel ? champ.value.trim() : choix.value;
+            const address = choix.value === local ? "" : choix.value === manuel ? field.value.trim() : choix.value;
             if (choix.value === manuel && !address) {
-                champ.setCustomValidity("Enter the iPhone’s IPv4 address.");
-                champ.reportValidity();
-                champ.setCustomValidity("");
-                champ.focus();
+                field.setCustomValidity("Enter the iPhone’s IPv4 address.");
+                field.reportValidity();
+                field.setCustomValidity("");
+                field.focus();
                 return;
             }
-            commencer.disabled = reprendre.disabled = verifier.disabled = true;
-            afficher({ stage: reessai ? "verifying" : "starting" });
+            commencer.disabled = resume.disabled = verify.disabled = true;
+            show({ stage: reessai ? "verifying" : "starting" });
             try {
-                const etat = await demande(reessai ? "retryPairing" : "startPairing", {
-                    address, mode, device: appareil?.id || "", simplifiedUSB: simplified.checked ? "1" : "0",
+                const state = await request(reessai ? "retryPairing" : "startPairing", {
+                    address, mode, device: device?.id || "", simplifiedUSB: simplified.checked ? "1" : "0",
                 });
                 if (fermeture) return;
-                afficher(etat);
-                if (Object.hasOwn(progression, etat.stage)) minuterie = setTimeout(suivre, 350);
-            } catch { afficher({ stage: "startFailed" }); }
-            finally { commencer.disabled = reprendre.disabled = verifier.disabled = false; }
+                show(state);
+                if (Object.hasOwn(progression, state.stage)) minuterie = setTimeout(suivre, 350);
+            } catch { show({ stage: "startFailed" }); }
+            finally { commencer.disabled = resume.disabled = verify.disabled = false; }
         }
     }
 
-    globalThis.sideRelayPair = ouvrir;
+    globalThis.tailscaleRelayPair = open;
 })();

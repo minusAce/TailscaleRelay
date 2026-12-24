@@ -1,4 +1,4 @@
-"""Built-in Remote Pairing runner using the vendored `siderelay-pair` CLI."""
+"""Built-in Remote Pairing runner using the vendored `tailscalerelay-pair` CLI."""
 
 import http.client
 import ipaddress
@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 
 from . import EngineAccess
 
-PAIR_BIN = Path(os.environ.get("SIDERELAY_PAIR_BIN", Path(__file__).resolve().parents[1] / "siderelay-pair"))
+PAIR_BIN = Path(os.environ.get("TAILSCALERELAY_PAIR_BIN", Path(__file__).resolve().parents[1] / "tailscalerelay-pair"))
 PAIR_ROUTE = "/api/register_device11318273670462819093"
 UDID_RE = re.compile(r"[0-9A-Za-z-]{8,64}")
 
@@ -34,7 +34,7 @@ def valid_ipv4(value):
 
 
 def local_ipv4():
-    override = os.environ.get("SIDERELAY_PAIR_IP")
+    override = os.environ.get("TAILSCALERELAY_PAIR_IP")
     if override and (ip := valid_ipv4(override)):
         return ip
     try:
@@ -118,7 +118,7 @@ class PairingSession:
         try:
             auth_headers = EngineAccess.headers()
         except (OSError, ValueError) as exc:
-            print(f"siderelay-pair: could not read engine credential: {exc}", file=sys.stderr, flush=True)
+            print(f"tailscalerelay-pair: could not read engine credential: {exc}", file=sys.stderr, flush=True)
             self._set_state(gen, stage="startFailed")
             return
         headers = {
@@ -136,7 +136,10 @@ class PairingSession:
             finally:
                 conn.close()
             stage = map_register_error(resp.status, body)
-        except (OSError, http.client.HTTPException):
+            if stage != "added":
+                print(f"tailscalerelay-pair: register {target} -> HTTP {resp.status} ({stage}): {body[:300]}", file=sys.stderr, flush=True)
+        except (OSError, http.client.HTTPException) as exc:
+            print(f"tailscalerelay-pair: register {target} failed: {exc}", file=sys.stderr, flush=True)
             stage = "unreachable"
         self._set_state(gen, stage=stage)
 
@@ -183,7 +186,7 @@ class PairingSession:
                 if cur in ("starting", "usbConnect", "usbApprove", "usbConfirm", "wifiWait", "wifiConnected", "wifiCode"):
                     detail = " | ".join(stderr_buf)
                     if detail:
-                        print(f"siderelay-pair exited unexpectedly: {detail}", file=sys.stderr, flush=True)
+                        print(f"tailscalerelay-pair exited unexpectedly: {detail}", file=sys.stderr, flush=True)
                     self._state = {"stage": "startFailed"}
         finally:
             with self._lock:
@@ -202,12 +205,13 @@ class PairingSession:
             if not UDID_RE.fullmatch(udid):
                 return {"stage": "usbUnavailable"}
             sub = "usb-simple" if data.get("simplifiedUSB") == "1" else "usb"
-            label = f"SideRelay-{secrets.token_hex(4)}"
+            label = f"TailscaleRelay-{secrets.token_hex(4)}"
             args = [str(PAIR_BIN), sub, udid, label]
         elif mode == "wifi":
             host_ip = local_ipv4()
             if not host_ip:
                 return {"stage": "wifiNoNetwork"}
+            print(f"tailscalerelay-pair: advertising Wi-Fi pairing on {host_ip} (target after pairing: {selected or 'peer'})", file=sys.stderr, flush=True)
             args = [str(PAIR_BIN), "wifi", host_ip]
         else:
             return {"stage": "invalidSelection"}
@@ -229,7 +233,7 @@ class PairingSession:
                     bufsize=1,
                 )
             except OSError as exc:
-                print(f"siderelay-pair failed to start: {exc}", file=sys.stderr, flush=True)
+                print(f"tailscalerelay-pair failed to start: {exc}", file=sys.stderr, flush=True)
                 self._state = {"stage": "startFailed"}
                 return dict(self._state)
             self._proc = proc

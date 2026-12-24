@@ -1,13 +1,13 @@
 (() => {
-    if (location.origin !== "http://127.0.0.1:18784" && !globalThis.sideRelayWebBridge) return;
-    const bridge = (globalThis.sideRelayWebBridge ?? window.webkit.messageHandlers.signatureCompte);
+    if (location.origin !== "http://127.0.0.1:18784" && !globalThis.tailscaleRelayWebBridge) return;
+    const bridge = (globalThis.tailscaleRelayWebBridge ?? window.webkit.messageHandlers.signatureCompte);
 
     function controller(ui) {
         const { node, button, feedback, selectField, comparison, packageDetails, packageVersion, installedApps } = ui;
-        const request = (...args) => globalThis.sideRelayJobs.requete(...args);
+        const request = (...args) => globalThis.tailscaleRelayJobs.requete(...args);
         const detail = (error, fallback) => {
             const text = error instanceof Error ? error.message : String(error || "");
-            const formatted = globalThis.sideRelayJobs.messageErreur(text, "");
+            const formatted = globalThis.tailscaleRelayJobs.messageErreur(text, "");
             return formatted || text.replace(/^error running server function:\s*/i, "").slice(0, 420) || fallback;
         };
 
@@ -26,7 +26,7 @@
                     if (!active.has(identifier)) needed.add(identifier);
                 }
             }
-            return globalThis.sideRelayJobs.appIDQuota(needed.size, report.available_quantity);
+            return globalThis.tailscaleRelayJobs.appIDQuota(needed.size, report.available_quantity);
         }
 
         function panel(title) {
@@ -287,5 +287,5 @@
         return { review, history };
     }
 
-    globalThis.sideRelayBatchController = controller;
+    globalThis.tailscaleRelayBatchController = controller;
 })();

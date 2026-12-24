@@ -1,18 +1,18 @@
 (() => {
-    if (location.origin !== "http://127.0.0.1:18784" && !globalThis.sideRelayWebBridge) return;
+    if (location.origin !== "http://127.0.0.1:18784" && !globalThis.tailscaleRelayWebBridge) return;
 
     function message(zone) {
-        const texte = document.createElement("span");
-        texte.className = "sr-ipa-message";
-        texte.setAttribute("role", "status");
-        zone.append(texte);
-        return texte;
+        const text = document.createElement("span");
+        text.className = "sr-ipa-message";
+        text.setAttribute("role", "status");
+        zone.append(text);
+        return text;
     }
 
-    function brancherDepot(zone, deposer, statut = message(zone), survol = zone, multiple = false) {
-        const fichiers = e => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    function brancherDepot(zone, deposer, status = message(zone), survol = zone, multiple = false) {
+        const files = e => Array.from(e.dataTransfer?.types ?? []).includes("Files");
         zone.addEventListener("dragover", e => {
-            if (!fichiers(e)) return;
+            if (!files(e)) return;
             e.preventDefault();
             e.stopPropagation();
             e.dataTransfer.dropEffect = "copy";
@@ -23,71 +23,71 @@
         });
         zone.addEventListener("drop", e => {
             survol.classList.remove("sr-ipa-over");
-            if (!fichiers(e)) return;
+            if (!files(e)) return;
             e.preventDefault();
             e.stopPropagation();
             const transfert = e.dataTransfer;
             const fichiersDeposes = Array.from(transfert.files);
             if (!multiple && fichiersDeposes.length > 1) {
-                statut.textContent = "Drop one IPA at a time.";
+                status.textContent = "Drop one IPA at a time.";
                 return;
             }
-            if (!fichiersDeposes.length || fichiersDeposes.some(fichier => !/\.ipa$/i.test(fichier.name) || !fichier.size) ||
+            if (!fichiersDeposes.length || fichiersDeposes.some(file => !/\.ipa$/i.test(file.name) || !file.size) ||
                 Array.from(transfert.items ?? []).some(item => item.webkitGetAsEntry?.()?.isDirectory)) {
-                statut.textContent = "Choose one or more .ipa files.";
+                status.textContent = "Choose one or more .ipa files.";
                 return;
             }
-            statut.textContent = "";
-            deposer(multiple ? fichiersDeposes : fichiersDeposes[0], statut);
+            status.textContent = "";
+            deposer(multiple ? fichiersDeposes : fichiersDeposes[0], status);
         });
     }
 
     async function requete(action, valeurs = {}, signal = AbortSignal.timeout(8000)) {
-        const reponse = await fetch(`/api/${action}11318273670462819093`, {
+        const response = await fetch(`/api/${action}11318273670462819093`, {
             method: "POST",
             headers: {
                 Accept: "application/json",
 
-                ...(action === "manage_app_ids" ? { "X-SideRelay-App-IDs": "manage" } : {}),
-                ...(action === "install_library_ipa" && valeurs.reuse_app_id ? { "X-SideRelay-App-IDs": "reuse" } : {}),
-                ...(action === "remove_library_ipa" ? { "X-SideRelay-Library": "remove" } : {}),
-                ...(action === "app_documents" ? { "X-SideRelay-Documents": "1" } : {}),
-                ...(action === "retry_failed_usb" ? { "X-SideRelay-Recovery": "1" } : {}),
+                ...(action === "manage_app_ids" ? { "X-TailscaleRelay-App-IDs": "manage" } : {}),
+                ...(action === "install_library_ipa" && valeurs.reuse_app_id ? { "X-TailscaleRelay-App-IDs": "reuse" } : {}),
+                ...(action === "remove_library_ipa" ? { "X-TailscaleRelay-Library": "remove" } : {}),
+                ...(action === "app_documents" ? { "X-TailscaleRelay-Documents": "1" } : {}),
+                ...(action === "retry_failed_usb" ? { "X-TailscaleRelay-Recovery": "1" } : {}),
             },
             body: new URLSearchParams(valeurs),
             redirect: "error",
             signal,
         });
-        if (!reponse.ok) {
-            const erreur = new Error(await reponse.text());
-            erreur.http = reponse.status;
-            throw erreur;
+        if (!response.ok) {
+            const error = new Error(await response.text());
+            error.http = response.status;
+            throw error;
         }
-        return reponse.json();
+        return response.json();
     }
 
-    async function suivreJob(job, actif, progression) {
+    async function suivreJob(job, active, progression) {
         const fin = Date.now() + 90000;
-        while (actif() && Date.now() < fin) {
-            const etat = await requete("job_status", { job_id: job });
-            if (!actif()) return;
-            if (["done", "failed", "cancelled", "canceled"].includes(etat.status)) return etat;
-            progression(etat);
+        while (active() && Date.now() < fin) {
+            const state = await requete("job_status", { job_id: job });
+            if (!active()) return;
+            if (["done", "failed", "cancelled", "canceled"].includes(state.status)) return state;
+            progression(state);
             await new Promise(resolve => setTimeout(resolve, 1800));
         }
     }
 
-    function typeErreur(texte = "") {
-        if (typeof texte !== "string") return "";
-        const code = /\[(certificate-limit|pairing-unreachable|install-limit|app-id-limit|apple-account|apple-connection|main-profile-verification)\]/.exec(texte);
+    function typeErreur(text = "") {
+        if (typeof text !== "string") return "";
+        const code = /\[(certificate-limit|pairing-unreachable|install-limit|app-id-limit|apple-account|apple-connection|main-profile-verification)\]/.exec(text);
         if (code) return code[1];
-        if (texte.includes("ApplicationVerificationFailed") && /maximum number of installed apps/i.test(texte)) return "install-limit";
-        if (/not enough available app ids/i.test(texte)) return "app-id-limit";
+        if (text.includes("ApplicationVerificationFailed") && /maximum number of installed apps/i.test(text)) return "install-limit";
+        if (/not enough available app ids/i.test(text)) return "app-id-limit";
         return "";
     }
 
-    function messageErreur(texte, secours) {
-        switch (typeErreur(texte)) {
+    function messageErreur(text, secours) {
+        switch (typeErreur(text)) {
             case "certificate-limit": return "Apple refused to create a development certificate because the account limit was reached (7460).";
             case "pairing-unreachable": return "The iPhone’s Apple pairing service is unreachable. Check its connection and try again.";
             case "install-limit": return "This iPhone has no free developer app slots. Remove a development app on the iPhone, then retry.";
@@ -106,10 +106,10 @@
         return { blocked, text };
     }
 
-    globalThis.sideRelayJobs = { requete, suivreJob, typeErreur, messageErreur, appIDQuota };
-    window.dispatchEvent(new Event("siderelay:jobs-ready"));
+    globalThis.tailscaleRelayJobs = { requete, suivreJob, typeErreur, messageErreur, appIDQuota };
+    window.dispatchEvent(new Event("tailscalerelay:jobs-ready"));
 
-    globalThis.sideRelayProfileChoice = ({ statusChanged, useSharedId }) => {
+    globalThis.tailscaleRelayProfileChoice = ({ statusChanged, useSharedId }) => {
         const bloc = document.createElement("section");
         bloc.className = "sr-profile-choice sr-app-id-preview";
         bloc.hidden = true;
@@ -198,247 +198,247 @@
         return controls;
     };
 
-    function lireIPA(fichier) {
+    function lireIPA(file) {
         return new Promise((resolve, reject) => {
             const lecteur = new FileReader();
             lecteur.onload = () => resolve(String(lecteur.result).split(",", 2)[1]);
             lecteur.onerror = lecteur.onabort = reject;
-            lecteur.readAsDataURL(fichier);
+            lecteur.readAsDataURL(file);
         });
     }
 
-    globalThis.sideRelayAppInstaller = (panneau, actualiser, revoirLot, optionsSetup = {}) => {
-        function element(tag, texte = "", classe = "") {
+    globalThis.tailscaleRelayAppInstaller = (panel, refresh, revoirLot, optionsSetup = {}) => {
+        function element(tag, text = "", className = "") {
             const noeud = document.createElement(tag);
-            noeud.textContent = texte;
-            noeud.className = classe;
+            noeud.textContent = text;
+            noeud.className = className;
             return noeud;
         }
-        function lien(texte, url) {
-            const noeud = element("a", texte);
+        function lien(text, url) {
+            const noeud = element("a", text);
             noeud.href = url;
             return noeud;
         }
-        function selection(texte) {
-            const etiquette = element("label", texte, "form-field");
-            const champ = element("select");
-            etiquette.append(champ);
-            installation.append(etiquette);
-            champ.addEventListener("change", () => {
+        function selection(text) {
+            const label = element("label", text, "form-field");
+            const field = element("select");
+            label.append(field);
+            installation.append(label);
+            field.addEventListener("change", () => {
                 if (etatInstallation === "installed") {
                     etatInstallation = "";
-                    statut.textContent = "";
+                    status.textContent = "";
                 }
                 actualiserBouton();
             });
-            return champ;
+            return field;
         }
-        function options(champ, lignes, nom, invitation) {
-            champ.replaceChildren(new Option(invitation, ""), ...lignes.map(ligne => new Option(ligne[nom], ligne.id)));
-            if (lignes.length === 1) champ.value = lignes[0].id;
+        function options(field, rows, name, invitation) {
+            field.replaceChildren(new Option(invitation, ""), ...rows.map(row => new Option(row[name], row.id)));
+            if (rows.length === 1) field.value = rows[0].id;
         }
 
         const zone = element("section", "", "sr-app-ipa");
-        const entete = element("div", "", "sr-app-ipa-heading");
-        const texte = element("div");
+        const header = element("div", "", "sr-app-ipa-heading");
+        const text = element("div");
         const nomFichier = element("p", "Drop an IPA here", "sr-app-ipa-filename");
         const depot = element("p", "Drop more IPAs to build a batch", "sr-ipa-hint");
         depot.hidden = true;
-        texte.classList.add("sr-app-ipa-copy");
-        texte.append(element("h2", "Install an IPA"), nomFichier, depot);
-        const choisir = element("button", "Choose IPA…", "btn btn-secondary");
-        choisir.type = "button";
-        const annuler = element("button", "Cancel", "btn btn-secondary");
-        annuler.type = "button";
-        annuler.hidden = true;
-        annuler.addEventListener("click", e => {
-            if (!e.isTrusted || occupe) return;
+        text.classList.add("sr-app-ipa-copy");
+        text.append(element("h2", "Install an IPA"), nomFichier, depot);
+        const choose = element("button", "Choose IPA…", "btn btn-secondary");
+        choose.type = "button";
+        const cancel = element("button", "Cancel", "btn btn-secondary");
+        cancel.type = "button";
+        cancel.hidden = true;
+        cancel.addEventListener("click", e => {
+            if (!e.isTrusted || busy) return;
             viderSelection();
-            choisir.focus({ preventScroll: true });
+            choose.focus({ preventScroll: true });
         });
-        const entree = element("input");
-        entree.type = "file";
-        entree.accept = ".ipa";
-        entree.multiple = !optionsSetup.firstApp;
-        entree.hidden = true;
-        choisir.addEventListener("click", e => { if (e.isTrusted) entree.click(); });
-        entree.addEventListener("change", () => {
-            if (entree.files.length) ajouterFichiers(Array.from(entree.files));
-            entree.value = "";
+        const input = element("input");
+        input.type = "file";
+        input.accept = ".ipa";
+        input.multiple = !optionsSetup.firstApp;
+        input.hidden = true;
+        choose.addEventListener("click", e => { if (e.isTrusted) input.click(); });
+        input.addEventListener("change", () => {
+            if (input.files.length) ajouterFichiers(Array.from(input.files));
+            input.value = "";
         });
-        const commandes = element("div", "", "sr-actions sr-app-ipa-commands");
-        commandes.append(annuler, choisir);
-        entete.append(texte, commandes, entree);
-        const formulaire = element("div", "", "sr-app-ipa-fields");
-        formulaire.hidden = true;
+        const controls = element("div", "", "sr-actions sr-app-ipa-commands");
+        controls.append(cancel, choose);
+        header.append(text, controls, input);
+        const form = element("div", "", "sr-app-ipa-fields");
+        form.hidden = true;
         const installation = element("div", "", "sr-app-ipa-fields sr-native-ipa-fields");
-        const appareil = selection("Device");
-        const libelleAppareil = appareil.parentElement.firstChild;
-        const compte = selection("Apple Account");
-        const apercu = element("div", "", "sr-install-preview");
-        const comparaison = element("p", "", "sr-install-comparison");
-        comparaison.setAttribute("role", "status");
-        formulaire.append(apercu, installation);
-        installation.append(comparaison);
-        const renouvellement = element("label", "", "sr-app-ipa-refresh");
+        const device = selection("Device");
+        const deviceLabel = device.parentElement.firstChild;
+        const account = selection("Apple Account");
+        const preview = element("div", "", "sr-install-preview");
+        const comparison = element("p", "", "sr-install-comparison");
+        comparison.setAttribute("role", "status");
+        form.append(preview, installation);
+        installation.append(comparison);
+        const autoRefresh = element("label", "", "sr-app-ipa-refresh");
         const conserver = element("input");
         conserver.type = "checkbox";
         conserver.checked = true;
-        renouvellement.append(conserver, "Store IPA for auto-refresh");
+        autoRefresh.append(conserver, "Store IPA for auto-refresh");
         const installer = element("button", "Install", "btn btn-primary");
         installer.type = "button";
         installer.setAttribute("aria-live", "polite");
         installer.disabled = true;
         installer.addEventListener("click", e => { if (e.isTrusted) void installerIPA(); });
-        installation.append(renouvellement, installer);
+        installation.append(autoRefresh, installer);
         const lot = element("div", "", "sr-app-ipa-batch");
         lot.hidden = true;
-        const liste = element("ul", "", "sr-app-ipa-list");
+        const list = element("ul", "", "sr-app-ipa-list");
         const revoir = element("button", "Review Batch…", "btn btn-primary");
         revoir.type = "button";
         revoir.addEventListener("click", e => { if (e.isTrusted) void ouvrirLot(); });
-        lot.append(liste, revoir);
-        zone.append(entete, formulaire, lot);
-        const statut = message(zone);
-        panneau.append(zone);
-        brancherDepot(panneau, ajouterFichiers, statut, zone, !optionsSetup.firstApp);
+        lot.append(list, revoir);
+        zone.append(header, form, lot);
+        const status = message(zone);
+        panel.append(zone);
+        brancherDepot(panel, ajouterFichiers, status, zone, !optionsSetup.firstApp);
 
         const selectionIPA = [];
-        let fichier;
+        let file;
         let infos;
         let apps = [];
-        let occupe = false;
+        let busy = false;
         let etatInstallation = "";
         let chargement = 0;
         let inspectionsEnCours = false;
-        const profil = globalThis.sideRelayProfileChoice({ statusChanged: actualiserBouton });
-        installation.insertBefore(profil.bloc, renouvellement);
+        const profile = globalThis.tailscaleRelayProfileChoice({ statusChanged: actualiserBouton });
+        installation.insertBefore(profile.bloc, autoRefresh);
         let cibleProfil;
         function verifierProfil() {
-            const cible = infos && globalThis.sideRelayCatalogue.comparison(infos, apps, appareil.value, compte.value).target;
-            if ((cible?.id ?? null) !== cibleProfil) {
-                cibleProfil = cible?.id ?? null;
-                profil.input.checked = Boolean(cible?.useMainProfile);
+            const target = infos && globalThis.tailscaleRelayCatalogue.comparison(infos, apps, device.value, account.value).target;
+            if ((target?.id ?? null) !== cibleProfil) {
+                cibleProfil = target?.id ?? null;
+                profile.input.checked = Boolean(target?.useMainProfile);
             }
-            void profil.check(infos, compte.value);
+            void profile.check(infos, account.value);
         }
-        compte.addEventListener("change", verifierProfil);
-        appareil.addEventListener("change", verifierProfil);
+        account.addEventListener("change", verifierProfil);
+        device.addEventListener("change", verifierProfil);
         function actualiserBouton() {
-            const titre = etatInstallation === "installing" ? "Installing..." : etatInstallation === "installed" ? "Installed"
-                : profil.pending ? "Checking…" : profil.blocked ? "App ID Limit" : "Install";
-            if (installer.textContent !== titre) installer.textContent = titre;
+            const title = etatInstallation === "installing" ? "Installing..." : etatInstallation === "installed" ? "Installed"
+                : profile.pending ? "Checking…" : profile.blocked ? "App ID Limit" : "Install";
+            if (installer.textContent !== title) installer.textContent = title;
             installer.dataset.installState = etatInstallation;
-            installer.disabled = occupe || etatInstallation === "installed" || !fichier || !appareil.value || !compte.value || profil.pending || profil.blocked;
-            if (infos && !occupe && appareil.value && compte.value) {
-                const avis = globalThis.sideRelayCatalogue.comparison(infos, apps, appareil.value, compte.value);
-                comparaison.textContent = avis.text;
-                comparaison.classList.toggle("sr-app-issue", Boolean(avis.warning));
+            installer.disabled = busy || etatInstallation === "installed" || !file || !device.value || !account.value || profile.pending || profile.blocked;
+            if (infos && !busy && device.value && account.value) {
+                const notice = globalThis.tailscaleRelayCatalogue.comparison(infos, apps, device.value, account.value);
+                comparison.textContent = notice.text;
+                comparison.classList.toggle("sr-app-issue", Boolean(notice.warning));
             }
         }
         async function destinationChangee() {
             etatInstallation = "";
             installation.hidden = false;
-            statut.textContent = "";
-            if (!fichier) return;
-            const tentative = chargement;
-            appareil.replaceChildren();
-            compte.replaceChildren();
-            comparaison.textContent = "";
+            status.textContent = "";
+            if (!file) return;
+            const attempt = chargement;
+            device.replaceChildren();
+            account.replaceChildren();
+            comparison.textContent = "";
             actualiserBouton();
             const target = "iPhone or iPad";
-            libelleAppareil.textContent = "iPhone or iPad";
-            statut.textContent = "Loading devices and Apple Accounts…";
-            const courant = () => tentative === chargement && zone.isConnected;
+            deviceLabel.textContent = "iPhone or iPad";
+            status.textContent = "Loading devices and Apple Accounts…";
+            const courant = () => attempt === chargement && zone.isConnected;
             try {
-                const [disponibles, comptes, installees] = await Promise.all([
-                    requete("list_devices"), requete("list_accounts"), globalThis.sideRelayCatalogue.installedApps(),
+                const [disponibles, accounts, installedList] = await Promise.all([
+                    requete("list_devices"), requete("list_accounts"), globalThis.tailscaleRelayCatalogue.installedApps(),
                 ]);
                 if (!courant()) return;
-                apps = installees;
-                const appareils = disponibles;
-                options(appareil, appareils, "name", `Choose an ${target}…`);
-                options(compte, comptes, "apple_id", "Choose an Apple Account…");
+                apps = installedList;
+                const devices = disponibles;
+                options(device, devices, "name", `Choose an ${target}…`);
+                options(account, accounts, "apple_id", "Choose an Apple Account…");
                 verifierProfil();
-                statut.replaceChildren(
-                    ...(!appareils.length ? [lien("Pair an iPhone or iPad", "/devices")] : []),
-                    ...(!appareils.length && !comptes.length ? [" · "] : []),
-                    ...(!comptes.length ? [lien("Connect an Apple Account", "/accounts")] : []),
+                status.replaceChildren(
+                    ...(!devices.length ? [lien("Pair an iPhone or iPad", "/devices")] : []),
+                    ...(!devices.length && !accounts.length ? [" · "] : []),
+                    ...(!accounts.length ? [lien("Connect an Apple Account", "/accounts")] : []),
                 );
                 actualiserBouton();
             } catch {
-                if (courant()) statut.textContent = "Could not load devices or Apple Accounts.";
+                if (courant()) status.textContent = "Could not load devices or Apple Accounts.";
             }
         }
-        function statutActivite(texte = "") {
-            statut.replaceChildren(...(texte ? [`${texte} `] : []), lien("Open Activity", "/queue"));
+        function statutActivite(text = "") {
+            status.replaceChildren(...(text ? [`${texte} `] : []), lien("Open Activity", "/queue"));
         }
 
         function afficherSelection() {
             ++chargement;
             etatInstallation = "";
-            const seul = selectionIPA.length === 1 ? selectionIPA[0] : undefined;
-            const premierFichier = seul?.fichier;
-            fichier = undefined;
+            const single = selectionIPA.length === 1 ? selectionIPA[0] : undefined;
+            const premierFichier = single?.file;
+            file = undefined;
             infos = undefined;
             cibleProfil = undefined;
-            void profil.check(null, "", { reset: true });
+            void profile.check(null, "", { reset: true });
             apps = [];
-            apercu.replaceChildren();
-            appareil.replaceChildren();
-            compte.replaceChildren();
-            comparaison.textContent = "";
-            comparaison.classList.remove("sr-app-issue");
-            formulaire.hidden = true;
+            preview.replaceChildren();
+            device.replaceChildren();
+            account.replaceChildren();
+            comparison.textContent = "";
+            comparison.classList.remove("sr-app-issue");
+            form.hidden = true;
             if (!selectionIPA.length) {
                 conserver.checked = true;
             }
             const nombre = selectionIPA.length;
-            annuler.hidden = nombre === 0;
+            cancel.hidden = nombre === 0;
             depot.hidden = optionsSetup.firstApp || nombre === 0;
-            choisir.textContent = nombre ? "Add IPAs…" : "Choose IPA…";
+            choose.textContent = nombre ? "Add IPAs…" : "Choose IPA…";
             nomFichier.textContent = premierFichier?.name ?? (nombre ? `${nombre} IPAs selected` : "Drop an IPA here");
-            statut.textContent = "";
+            status.textContent = "";
             actualiserBouton();
             lot.hidden = nombre < 2;
-            liste.replaceChildren();
-            revoir.disabled = occupe || selectionIPA.some(item => !item.infos);
+            list.replaceChildren();
+            revoir.disabled = busy || selectionIPA.some(item => !item.infos);
             if (!lot.hidden) {
                 for (const item of selectionIPA) {
-                    const ligne = element("li");
-                    const nom = element("span", item.fichier.name);
-                    const etat = element("small", item.erreur || (item.infos ? "" : "Checking…"));
-                    const retirer = element("button", "Remove", "btn btn-secondary");
-                    retirer.type = "button";
-                    retirer.disabled = occupe;
-                    retirer.setAttribute("aria-label", `Remove ${item.fichier.name} from batch`);
-                    retirer.addEventListener("click", e => {
-                        if (!e.isTrusted || occupe) return;
+                    const row = element("li");
+                    const name = element("span", item.file.name);
+                    const state = element("small", item.error || (item.infos ? "" : "Checking…"));
+                    const remove = element("button", "Remove", "btn btn-secondary");
+                    remove.type = "button";
+                    remove.disabled = busy;
+                    remove.setAttribute("aria-label", `Remove ${item.fichier.name} from batch`);
+                    remove.addEventListener("click", e => {
+                        if (!e.isTrusted || busy) return;
                         const index = selectionIPA.indexOf(item);
                         if (index < 0) return;
                         selectionIPA.splice(index, 1);
                         item.controle.abort();
                         afficherSelection();
-                        const suivant = liste.children[Math.min(index, liste.children.length - 1)]?.querySelector("button");
-                        (lot.hidden ? choisir : suivant ?? choisir).focus({ preventScroll: true });
+                        const next = list.children[Math.min(index, list.children.length - 1)]?.querySelector("button");
+                        (lot.hidden ? choose : next ?? choose).focus({ preventScroll: true });
                     });
                     const fichierEtEtat = element("div");
-                    fichierEtEtat.append(nom);
-                    if (etat.textContent) fichierEtEtat.append(etat);
-                    ligne.append(fichierEtEtat, retirer);
-                    liste.append(ligne);
+                    fichierEtEtat.append(name);
+                    if (state.textContent) fichierEtEtat.append(state);
+                    row.append(fichierEtEtat, remove);
+                    list.append(row);
                 }
                 return;
             }
-            if (!seul) return;
-            if (!seul.infos) {
-                statut.textContent = seul.erreur || "Checking the IPA…";
+            if (!single) return;
+            if (!single.infos) {
+                status.textContent = single.error || "Checking the IPA…";
                 return;
             }
-            fichier = seul.fichier;
-            infos = seul.infos;
-            apercu.replaceChildren(globalThis.sideRelayCatalogue.packageDetails(infos));
-            formulaire.hidden = false;
+            file = single.file;
+            infos = single.infos;
+            preview.replaceChildren(globalThis.tailscaleRelayCatalogue.packageDetails(infos));
+            form.hidden = false;
             void destinationChangee();
         }
 
@@ -447,15 +447,15 @@
             afficherSelection();
         }
 
-        function ajouterFichiers(fichiers) {
-            if (occupe) { statut.textContent = "Wait for the current operation to finish."; return; }
+        function ajouterFichiers(files) {
+            if (busy) { status.textContent = "Wait for the current operation to finish."; return; }
             if (optionsSetup.firstApp || etatInstallation === "installed") viderSelection();
             const ajoutes = [];
-            for (const fichier of (optionsSetup.firstApp ? fichiers.slice(0, 1) : fichiers)) {
-                if (selectionIPA.some(item => item.fichier.name === fichier.name &&
-                    item.fichier.size === fichier.size && item.fichier.lastModified === fichier.lastModified)) continue;
+            for (const file of (optionsSetup.firstApp ? files.slice(0, 1) : files)) {
+                if (selectionIPA.some(item => item.file.name === file.name &&
+                    item.file.size === file.size && item.file.lastModified === file.lastModified)) continue;
                 if (selectionIPA.length === 32) break;
-                const item = { fichier, controle: new AbortController() };
+                const item = { file, controle: new AbortController() };
                 selectionIPA.push(item);
                 ajoutes.push(item);
             }
@@ -463,8 +463,8 @@
                 afficherSelection();
                 void inspecterSelection();
             }
-            if (selectionIPA.length === 32) statut.textContent = "A batch can contain up to 32 IPAs.";
-            else if (!ajoutes.length) statut.textContent = "This selection already contains those IPAs.";
+            if (selectionIPA.length === 32) status.textContent = "A batch can contain up to 32 IPAs.";
+            else if (!ajoutes.length) status.textContent = "This selection already contains those IPAs.";
         }
 
         async function inspecterSelection() {
@@ -472,7 +472,7 @@
             inspectionsEnCours = true;
             try {
                 let item;
-                while (zone.isConnected && (item = selectionIPA.find(ligne => !ligne.infos && !ligne.erreur))) {
+                while (zone.isConnected && (item = selectionIPA.find(row => !row.infos && !row.error))) {
                     await inspecter(item);
                 }
             } finally {
@@ -481,59 +481,59 @@
         }
 
         async function inspecter(item) {
-            const { fichier, controle } = item;
+            const { file, controle } = item;
             try {
-                const signature = new Uint8Array(await fichier.slice(0, 4).arrayBuffer());
+                const signature = new Uint8Array(await file.slice(0, 4).arrayBuffer());
                 if (controle.signal.aborted) return;
-                if (!/\.ipa$/i.test(fichier.name) || signature.join() !== "80,75,3,4") {
+                if (!/\.ipa$/i.test(file.name) || signature.join() !== "80,75,3,4") {
                     throw new Error("Choose a valid .ipa file.");
                 }
-                item.infos = await globalThis.sideRelayCatalogue.upload("inspect", fichier, controle.signal);
+                item.infos = await globalThis.tailscaleRelayCatalogue.upload("inspect", file, controle.signal);
             } catch (error) {
-                item.erreur = globalThis.sideRelayCatalogue.readableError(error, "Could not read the IPA.");
+                item.error = globalThis.tailscaleRelayCatalogue.readableError(error, "Could not read the IPA.");
             }
             if (selectionIPA.includes(item) && zone.isConnected) afficherSelection();
         }
 
         async function ouvrirLot() {
-            if (occupe || revoir.disabled || selectionIPA.length < 2) return;
+            if (busy || revoir.disabled || selectionIPA.length < 2) return;
             const elements = [...selectionIPA];
             await revoirLot(elements.map(item => item.infos), {
                 async archive(progression) {
                     const paquets = [];
                     for (const [index, item] of elements.entries()) {
                         progression(`Preparing IPA ${index + 1} of ${elements.length}…`);
-                        item.paquet ??= await globalThis.sideRelayCatalogue.upload("import", item.fichier);
-                        paquets.push(item.paquet);
+                        item.pkg ??= await globalThis.tailscaleRelayCatalogue.upload("import", item.file);
+                        paquets.push(item.pkg);
                     }
                     progression("Queuing batch…");
                     return paquets;
                 },
                 onStarted() {
                     viderSelection();
-                    void actualiser();
+                    void refresh();
                 },
             });
         }
 
         async function installerIPA() {
-            if (installer.disabled || occupe) return;
-            const profilPrincipal = profil.selected;
-            occupe = true;
+            if (installer.disabled || busy) return;
+            const profilPrincipal = profile.selected;
+            busy = true;
             etatInstallation = "installing";
-            profil.enabled = false;
-            choisir.disabled = annuler.disabled = appareil.disabled = compte.disabled = conserver.disabled = true;
+            profile.enabled = false;
+            choose.disabled = cancel.disabled = device.disabled = account.disabled = conserver.disabled = true;
             actualiserBouton();
-            statut.textContent = "Reading IPA…";
+            status.textContent = "Reading IPA…";
             let transmis = false;
             try {
-                const ipa = await lireIPA(fichier);
+                const ipa = await lireIPA(file);
                 if (!zone.isConnected) return;
-                statut.textContent = "Queuing installation…";
+                status.textContent = "Queuing installation…";
                 transmis = true;
                 const job = await requete("install_ipa", {
-                    device_id: appareil.value,
-                    account_id: compte.value,
+                    device_id: device.value,
+                    account_id: account.value,
                     ipa_bytes_b64: ipa,
                     store: String(conserver.checked),
                     use_main_profile: String(profilPrincipal),
@@ -541,37 +541,37 @@
                 if (typeof job !== "string" || !job) throw new Error("No installation job");
                 await optionsSetup.onQueued?.(job);
                 statutActivite("Installation queued.");
-                void actualiser();
-                const etat = await suivreJob(job, () => zone.isConnected, courant => {
+                void refresh();
+                const state = await suivreJob(job, () => zone.isConnected, courant => {
                     statutActivite(courant.status === "running" ? "" : "Installation queued.");
                 });
                 if (!zone.isConnected) return;
-                if (etat?.status === "done") {
+                if (state?.status === "done") {
                     etatInstallation = "installed";
-                    statut.textContent = "";
-                    void actualiser();
-                } else if (["failed", "cancelled", "canceled"].includes(etat?.status)) {
-                    statutActivite(etat.status === "failed" ? messageErreur(etat.error, "Installation failed.") : "Installation was cancelled.");
-                    void actualiser();
+                    status.textContent = "";
+                    void refresh();
+                } else if (["failed", "cancelled", "canceled"].includes(state?.status)) {
+                    statutActivite(state.status === "failed" ? messageErreur(state.error, "Installation failed.") : "Installation was cancelled.");
+                    void refresh();
                 } else {
                     viderSelection();
                     statutActivite("Installation is still in progress.");
                 }
-            } catch (erreur) {
+            } catch (error) {
                 if (!zone.isConnected) return;
-                if (erreur.http === 413) statut.textContent = "This IPA is too large for TailscaleRelay.";
-                else if (typeErreur(erreur.message) === "pairing-unreachable") statut.textContent = messageErreur(erreur.message);
-                else if (transmis && erreur.http && erreur.http < 500) {
-                    statutActivite(messageErreur(erreur.message, "Could not queue the installation. Check the selection and try again."));
+                if (error.http === 413) status.textContent = "This IPA is too large for TailscaleRelay.";
+                else if (typeErreur(error.message) === "pairing-unreachable") status.textContent = messageErreur(error.message);
+                else if (transmis && error.http && error.http < 500) {
+                    statutActivite(messageErreur(error.message, "Could not queue the installation. Check the selection and try again."));
                 } else if (transmis) {
                     viderSelection();
                     statutActivite("Could not confirm the installation.");
-                } else statut.textContent = "Could not read this IPA. Choose the file again.";
+                } else status.textContent = "Could not read this IPA. Choose the file again.";
             } finally {
-                occupe = false;
+                busy = false;
                 if (etatInstallation === "installing") etatInstallation = "";
-                profil.enabled = true;
-                choisir.disabled = annuler.disabled = appareil.disabled = compte.disabled = conserver.disabled = false;
+                profile.enabled = true;
+                choose.disabled = cancel.disabled = device.disabled = account.disabled = conserver.disabled = false;
                 actualiserBouton();
             }
         }

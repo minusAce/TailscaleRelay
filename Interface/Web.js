@@ -18,9 +18,9 @@
     }
 
     async function post(path, data, extra = {}, binary = false) {
-        const response = await fetch(`/_siderelay/${path}`, {
+        const response = await fetch(`/_tailscalerelay/${path}`, {
             method: "POST", redirect: "error",
-            headers: { "X-SideRelay-Web": "1", "Content-Type": binary ? "application/octet-stream" : "application/json", ...extra },
+            headers: { "X-TailscaleRelay-Web": "1", "Content-Type": binary ? "application/octet-stream" : "application/json", ...extra },
             body: binary ? data : JSON.stringify(data),
         });
         if (!response.ok) {
@@ -32,8 +32,8 @@
 
     async function request(data) { return (await post("bridge", data)).json(); }
 
-    const alertsPreference = "siderelay.expiry-notifications";
-    const alertsShown = "siderelay.expiry-notifications-shown";
+    const alertsPreference = "tailscalerelay.expiry-notifications";
+    const alertsShown = "tailscalerelay.expiry-notifications-shown";
     const expiryNotificationsAvailable = "Notification" in window;
     let checkingExpiry = false;
     async function expiryAlerts() {
@@ -46,7 +46,7 @@
             const newAlerts = Object.entries(alerts).filter(([id, expiry]) => previous[id] !== expiry).length;
             if (newAlerts) {
                 const body = newAlerts === 1 ? "An app needs a refresh." : `${newAlerts} apps need a refresh.`;
-                const notification = new Notification("TailscaleRelay", { body, tag: "siderelay-expiry", icon: "/favicon.ico" });
+                const notification = new Notification("TailscaleRelay", { body, tag: "tailscalerelay-expiry", icon: "/favicon.ico" });
                 notification.onclick = () => {
                     window.focus();
                     location.assign("/?view=apps");
@@ -80,7 +80,7 @@
 
     function downloadIPA(id) {
         const link = node("a");
-        link.href = `/_siderelay/ipa/${encodeURIComponent(id)}`;
+        link.href = `/_tailscalerelay/ipa/${encodeURIComponent(id)}`;
         link.download = "";
         link.click();
     }
@@ -212,11 +212,11 @@
         const components = node("details", "", "sr-web-fields");
         components.append(node("summary", "Embed Components"), filesRow, folderRow);
         body.append(fileRow, chooser, nameRow, idRow, osRow, iconRow, sharingRow, modelsRow, extensions, components);
-        const { upload } = globalThis.sideRelayCatalogue;
+        const { upload } = globalThis.tailscaleRelayCatalogue;
         const reload = async selected => {
             const { packages } = await request({ action: "ipaLibrary", operation: "list" });
             builds.replaceChildren(new Option("Select a build…", ""), ...packages.filter(ipa => ipa.available)
-                .map(ipa => new Option(`${ipa.displayName} ${globalThis.sideRelayCatalogue.packageVersion(ipa)}`, ipa.id)));
+                .map(ipa => new Option(`${ipa.displayName} ${globalThis.tailscaleRelayCatalogue.packageVersion(ipa)}`, ipa.id)));
             builds.value = selected || "";
             await inspect();
         };
@@ -260,10 +260,10 @@
             const prepared = await (attachments.length ? postFiles("workshop", options, attachments) : post("workshop", options));
             if (destination === "library") {
                 await reload((await prepared.json()).id);
-                globalThis.sideRelayAppsChanged?.();
+                globalThis.tailscaleRelayAppsChanged?.();
                 status.textContent = "Prepared IPA added to Library.";
             } else {
-                save(await prepared.blob(), "SideRelay-prepared.ipa");
+                save(await prepared.blob(), "TailscaleRelay-prepared.ipa");
                 status.textContent = "Prepared IPA downloaded.";
             }
         }
@@ -323,7 +323,7 @@
         if (!build) return;
         event.preventDefault();
         if (importingBuild || !build.isDirectory || !/\.app$/i.test(build.name)) return;
-        const receive = globalThis.sideRelayBuildDrop;
+        const receive = globalThis.tailscaleRelayBuildDrop;
         if (!receive) return;
         importingBuild = true;
         try {
@@ -341,14 +341,14 @@
         const [passwordRow, password] = field("Backup Password", "password");
         password.autocomplete = "off";
         const [fileRow, file] = field("Backup to Restore", "file");
-        file.accept = ".siderelaybackup";
+        file.accept = ".tailscalerelaybackup";
         body.append(passwordRow, fileRow);
         function secret() {
             if (!password.value) throw new Error("Enter a backup password.");
-            return { "X-SideRelay-Password": btoa(String.fromCharCode(...new TextEncoder().encode(password.value))) };
+            return { "X-TailscaleRelay-Password": btoa(String.fromCharCode(...new TextEncoder().encode(password.value))) };
         }
         const exportButton = button("Export Backup", () => busy(status, exportButton, async () => {
-            save(await (await post("backup/export", {}, secret())).blob(), "SideRelay.siderelaybackup");
+            save(await (await post("backup/export", {}, secret())).blob(), "TailscaleRelay.tailscalerelaybackup");
             status.textContent = "Backup downloaded.";
         })());
         const restore = button("Restore Backup", () => busy(status, restore, async () => {
@@ -398,7 +398,7 @@
                     const issues = (report.components || []).flatMap(item => item.errors.map(error => `${item.bundle} — ${error}`));
                     status.textContent = issues.join("\n") || "Check the certificate and provisioning profiles.";
                 } else {
-                    save(await result.blob(), "SideRelay-signed.ipa");
+                    save(await result.blob(), "TailscaleRelay-signed.ipa");
                     dialog.close();
                 }
             } catch (error) {
@@ -417,7 +417,7 @@
         dialog.addEventListener("cancel", event => { if (cancel.disabled) event.preventDefault(); });
         update();
         try {
-            const devices = (await globalThis.sideRelayJobs.requete("list_devices"))
+            const devices = (await globalThis.tailscaleRelayJobs.requete("list_devices"))
                 .filter(item => item.udid);
             if (!dialog.open) return;
             select.append(new Option("Choose…", ""), ...devices.map(item => new Option(item.name, item.id)));
@@ -504,7 +504,7 @@
             add.textContent = "Adding…";
             status.textContent = "";
             try {
-                await globalThis.sideRelayJobs.requete("register_device", {
+                await globalThis.tailscaleRelayJobs.requete("register_device", {
                     ip: address.value.trim(), pairing_blob_b64: await asBase64(file.files[0]),
                 }, AbortSignal.timeout(60000));
                 location.replace("/devices");
@@ -572,12 +572,12 @@
 
         async function pair(mode, device, address) {
             const result = await pending;
-            if (!section.isConnected || !result?.pairing || !globalThis.sideRelayPair) return;
-            const adresses = [
+            if (!section.isConnected || !result?.pairing || !globalThis.tailscaleRelayPair) return;
+            const addresses = [
                 ...result.wifi.devices.map(record => ({ ...record, source: "wifi" })),
                 ...result.tailscale.devices.filter(record => record.online).map(record => ({ ...record, source: "tailscale" })),
             ];
-            return globalThis.sideRelayPair({ mode, appareil: device, adresses, adresse: address, connexion: root.dataset.srConnection });
+            return globalThis.tailscaleRelayPair({ mode, device: device, addresses, address: address, connection: root.dataset.srConnection });
         }
 
         function search() {
@@ -664,8 +664,8 @@
         }
     }
 
-    const importedSigning = Boolean(document.querySelector('meta[name="siderelay-imported-signing"][content="1"]'));
-    const swipeKey = "sideRelayPortalSwipe";
+    const importedSigning = Boolean(document.querySelector('meta[name="tailscalerelay-imported-signing"][content="1"]'));
+    const swipeKey = "tailscaleRelayPortalSwipe";
     function portalSection(url) {
         if (url.pathname.startsWith("/devices/")) return "/devices";
         return url.pathname + (url.pathname === "/" ? url.search : "");
@@ -678,9 +678,9 @@
             sessionStorage.removeItem(swipeKey);
             return;
         }
-        if (pending.url !== location.href || !globalThis.sideRelayAnimateHistory) return;
+        if (pending.url !== location.href || !globalThis.tailscaleRelayAnimateHistory) return;
         sessionStorage.removeItem(swipeKey);
-        globalThis.sideRelayAnimateHistory(pending.direction);
+        globalThis.tailscaleRelayAnimateHistory(pending.direction);
     }
 
     function swipeHistory(direction) {
@@ -737,7 +737,7 @@
             gesture.distance = 0;
         });
     }
-    globalThis.sideRelayWebBridge = { liveContainer: false, downloadIPA, async postMessage(data) {
+    globalThis.tailscaleRelayWebBridge = { liveContainer: false, downloadIPA, async postMessage(data) {
         const { action } = data;
         if (action === "portal") {
             const state = await request(data);
@@ -775,8 +775,8 @@
         }
         if (action === "showSignedBatch") {
             const link = node("a");
-            link.href = `/_siderelay/signed/${encodeURIComponent(data.batchId)}`;
-            link.download = "SideRelay-signed-IPAs.zip";
+            link.href = `/_tailscalerelay/signed/${encodeURIComponent(data.batchId)}`;
+            link.download = "TailscaleRelay-signed-IPAs.zip";
             link.click();
             return true;
         }
@@ -784,11 +784,11 @@
             const { log } = await request(data);
             const { body, actions } = panel("Installation Logs");
             body.append(node("pre", log || "No log entries."));
-            if (log) actions.prepend(button("Download Log", () => save(new Blob([log], { type: "text/plain" }), "SideRelay-Installation.log")));
+            if (log) actions.prepend(button("Download Log", () => save(new Blob([log], { type: "text/plain" }), "TailscaleRelay-Installation.log")));
             return true;
         }
         if (action === "revokeCertificate") {
-            const plan = await globalThis.sideRelayJobs.requete("prepare_certificate_revocation", { account_id: data.accountID, serial: data.serial });
+            const plan = await globalThis.tailscaleRelayJobs.requete("prepare_certificate_revocation", { account_id: data.accountID, serial: data.serial });
             const [certificate] = plan.certificates;
             const affected = certificate.apps.map(app => `${app.name} · ${app.device}`).join("\n");
             if (!confirm(`Revoke ${certificate.label}?\n${affected}`)) return { cancelled: true };
@@ -801,7 +801,7 @@
     const compact = matchMedia("(max-width: 620px)");
     let currentRoute = location.href;
     let nav, toggle;
-    const sidebarPreference = "sideRelaySidebar";
+    const sidebarPreference = "tailscaleRelaySidebar";
     let sidebarOpen = !compact.matches && sessionStorage.getItem(sidebarPreference) !== "closed";
 
     function showSidebar(open) {
@@ -847,7 +847,7 @@
             }
             const signOut = node("form", "", "sr-web-sign-out");
             signOut.method = "post";
-            signOut.action = "/_siderelay/logout";
+            signOut.action = "/_tailscalerelay/logout";
             const signOutButton = node("button", "Sign Out", "btn btn-secondary");
             signOutButton.type = "submit";
             signOut.append(signOutButton);

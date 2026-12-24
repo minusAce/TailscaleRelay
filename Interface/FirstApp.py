@@ -5,7 +5,7 @@ import time
 import uuid
 
 
-def verifier(db, root, mode, identifiant, bundle=None):
+def verify(db, root, mode, identifiant, bundle=None):
     uuid.UUID(identifiant)
     if mode == "native":
         row = db.execute("""

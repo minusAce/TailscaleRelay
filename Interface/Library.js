@@ -1,6 +1,6 @@
 (() => {
-    if (location.origin !== "http://127.0.0.1:18784" && !globalThis.sideRelayWebBridge) return;
-    const bridge = (globalThis.sideRelayWebBridge ?? window.webkit.messageHandlers.signatureCompte);
+    if (location.origin !== "http://127.0.0.1:18784" && !globalThis.tailscaleRelayWebBridge) return;
+    const bridge = (globalThis.tailscaleRelayWebBridge ?? window.webkit.messageHandlers.signatureCompte);
     let nextSourceCheckAt = 0;
 
     function node(tag, text = "", style = "") {
@@ -28,7 +28,7 @@
         return Number.isFinite(date.getTime()) ? date.toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
     }
     function message(error, fallback) {
-        return globalThis.sideRelayJobs?.messageErreur(error?.message, fallback) || fallback;
+        return globalThis.tailscaleRelayJobs?.messageErreur(error?.message, fallback) || fallback;
     }
     function readableError(error, fallback) {
         if (error instanceof Error && error.message && error.message.length <= 500) {
@@ -43,9 +43,9 @@
     }
     async function upload(action, file, signal) {
         const timeout = AbortSignal.timeout(120000);
-        const response = await fetch("/api/siderelay/ipa/" + action, {
+        const response = await fetch("/api/tailscalerelay/ipa/" + action, {
             method: "POST",
-            headers: { "Content-Type": "application/octet-stream", "X-SideRelay-Action": "catalogue" },
+            headers: { "Content-Type": "application/octet-stream", "X-TailscaleRelay-Action": "catalogue" },
             body: file,
             redirect: "error",
             signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -89,7 +89,7 @@
             } else if (bundlePlatforms.has(platform)) platforms.add(bundlePlatforms.get(platform));
         }
         for (const platform of platforms) {
-            if (globalThis.sideRelayWebBridge) {
+            if (globalThis.tailscaleRelayWebBridge) {
                 label.append(node("span", platform, "sr-web-platform"));
                 continue;
             }
@@ -135,11 +135,11 @@
         const status = feedback();
         const output = node("div");
         section.append(node("h3", "Installation Check"), status, output);
-        const checking = globalThis.sideRelayWebBridge ? "Checking the provisioning profiles…" : "Checking the signature in this IPA…";
+        const checking = globalThis.tailscaleRelayWebBridge ? "Checking the provisioning profiles…" : "Checking the signature in this IPA…";
         status.textContent = checking;
         let device;
         try {
-            const { requete } = globalThis.sideRelayJobs;
+            const { requete } = globalThis.tailscaleRelayJobs;
             const result = await requete("list_devices");
             if (!dialog.open) return;
             const devices = Array.isArray(result) ? result : [];
@@ -214,7 +214,7 @@
                 sign.disabled = false;
             }
         });
-        if (!globalThis.sideRelayWebBridge) actions.append(sign);
+        if (!globalThis.tailscaleRelayWebBridge) actions.append(sign);
         actions.append(button("Close", () => dialog.close()));
         dialog.append(title, details, profileCheck, status, body, actions);
         dialog.addEventListener("close", () => dialog.remove(), { once: true });
@@ -400,7 +400,7 @@
         const manageIDs = node("a", "Manage App IDs…", "sr-link");
         manageIDs.hidden = true;
         let assignedBundle;
-        const profile = globalThis.sideRelayProfileChoice({
+        const profile = globalThis.tailscaleRelayProfileChoice({
             statusChanged: () => redrawIDs?.(), useSharedId: id => reuse.checked || assignedBundle === id,
         });
         reuse.addEventListener("change", profile.render);
@@ -431,7 +431,7 @@
         }, { once: true });
         document.body.append(dialog);
         dialog.showModal();
-        const { requete, suivreJob } = globalThis.sideRelayJobs;
+        const { requete, suivreJob } = globalThis.tailscaleRelayJobs;
         try {
             const [allDevices, accounts, apps, deviceVersions] = await Promise.all([
                 targets?.devices ?? requete("list_devices"), targets?.accounts ?? requete("list_accounts"),
@@ -509,7 +509,7 @@
                                         void checkIDs();
                                     }, "btn btn-primary");
                                     control.replaceWith(useAccount);
-                                    note.textContent = globalThis.sideRelayJobs.appIDQuota(check.new, check.available).text;
+                                    note.textContent = globalThis.tailscaleRelayJobs.appIDQuota(check.new, check.available).text;
                                     return;
                                 }
                                 note.textContent = "TailscaleRelay couldn’t verify enough App IDs on another account.";
@@ -573,11 +573,11 @@
                             }
                         } else if (job?.status === "failed") {
                             retryable = true;
-                            lastError = globalThis.sideRelayJobs.typeErreur(job.error);
+                            lastError = globalThis.tailscaleRelayJobs.typeErreur(job.error);
                             const detail = message({ message: job.error }, "Installation failed.");
                             setOperation("retry", retryLabel, detail);
                             showError(detail, true);
-                            if (globalThis.sideRelayJobs.typeErreur(job.error) === "main-profile-verification") {
+                            if (globalThis.tailscaleRelayJobs.typeErreur(job.error) === "main-profile-verification") {
                                 profile.enabled = true;
                                 profile.input.focus();
                             }
@@ -593,7 +593,7 @@
                     if (!dialog.open) return;
                     const rejected = !submitted && error.http >= 400 && error.http < 500;
                     retryable = rejected;
-                    if (rejected) lastError = globalThis.sideRelayJobs.typeErreur(error.message);
+                    if (rejected) lastError = globalThis.tailscaleRelayJobs.typeErreur(error.message);
                     const detail = message(error, rejected ? readableError(error, "Could not queue the request. Check the selection and try again.")
                         : "Could not confirm the result. Check Activity before retrying.");
                     if (rejected) setOperation("retry", retryLabel, detail);
@@ -749,7 +749,7 @@
                 }, 5000);
             }
             show("pending", "Updating…");
-            const { requete, suivreJob, typeErreur } = globalThis.sideRelayJobs;
+            const { requete, suivreJob, typeErreur } = globalThis.tailscaleRelayJobs;
             let queued = false, submitting = false;
             try {
                 const current = (await installedApps()).find(app => app.id === target.id);
@@ -763,7 +763,7 @@
                 if (!comparison(ipa, [current], current.deviceID, current.accountID, current, model.packages).target) {
                     throw new Error("The new IPA does not match this installed app and device.");
                 }
-                const profile = globalThis.sideRelayProfileChoice({ useSharedId: id => current.bundleID === id });
+                const profile = globalThis.tailscaleRelayProfileChoice({ useSharedId: id => current.bundleID === id });
                 profile.input.checked = Boolean(current.useMainProfile);
                 await profile.check(ipa, current.accountID);
                 if (profile.blocked) {
@@ -857,7 +857,7 @@
             }
             return icon;
         }
-        const batches = globalThis.sideRelayBatchController({
+        const batches = globalThis.tailscaleRelayBatchController({
             node, button, feedback, selectField, comparison, packageDetails, packageVersion, installedApps,
         });
         const toolbar = node("div", "", "sr-catalogue-toolbar");
@@ -1035,7 +1035,7 @@
             status.textContent = `${result.displayName} saved to the library.`;
             if (tab === "Library") void confirmInstall(result, { refresh: refreshApps, library: model.packages });
         }
-        globalThis.sideRelayBuildDrop = importedBuild;
+        globalThis.tailscaleRelayBuildDrop = importedBuild;
         input.addEventListener("change", async () => {
             const file = input.files[0];
             input.value = "";
@@ -1070,7 +1070,7 @@
                 control.disabled = cancel.disabled = true;
                 result.textContent = "Removing…";
                 try {
-                    await globalThis.sideRelayJobs.requete("remove_library_ipa", { package_id: ipa.id });
+                    await globalThis.tailscaleRelayJobs.requete("remove_library_ipa", { package_id: ipa.id });
                     selection.delete(ipa.id);
                     libraryIcons.delete(ipa.id);
                     ++version;
@@ -1390,7 +1390,7 @@
         section.append(heading, content, status);
         main.append(section);
 
-        const { requete } = globalThis.sideRelayJobs;
+        const { requete } = globalThis.tailscaleRelayJobs;
 
         function accountRow(account) {
             const group = node("section", "", "sr-certificate-account");
@@ -1498,7 +1498,7 @@
         })();
     }
 
-    globalThis.sideRelayCatalogue = {
+    globalThis.tailscaleRelayCatalogue = {
         mount, upload, packageDetails, packageVersion, comparison, installedApps, installedVersion, readableError, profiles, accountCertificates,
     };
 })();

@@ -175,7 +175,7 @@ def tv_icon_preview(archive, prefix, metadata, workspace):
     if not isinstance(name, str) or not 0 < len(name) <= 255 or not name.isprintable():
         return None
 
-    identity_helper = os.environ.get("SIDERELAY_IDENTITY_HELPER")
+    identity_helper = os.environ.get("TAILSCALERELAY_IDENTITY_HELPER")
     executable_dir = (Path(identity_helper).parent if identity_helper else
                       Path(__file__).resolve().parents[1] / "TailscaleRelay.app/Contents/MacOS")
     if not os.access(helper, os.X_OK):

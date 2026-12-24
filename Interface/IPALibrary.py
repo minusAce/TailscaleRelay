@@ -32,9 +32,9 @@ def upload_archive(stream, port, size):
         raise ValueError("The IPA exceeds the supported size limit (512 MB).")
     stream.seek(0)
     with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=180)) as engine:
-        engine.putrequest("POST", "/api/siderelay/ipa/import", skip_accept_encoding=True)
+        engine.putrequest("POST", "/api/tailscalerelay/ipa/import", skip_accept_encoding=True)
         engine.putheader("Host", f"127.0.0.1:{port}")
-        engine.putheader("X-SideRelay-Action", "catalogue")
+        engine.putheader("X-TailscaleRelay-Action", "catalogue")
         engine.putheader("Content-Type", "application/octet-stream")
         engine.putheader("Content-Length", str(size))
         engine.endheaders()
@@ -92,7 +92,7 @@ def library(db, root):
 
 
 def inbox_state(db, root):
-    folder = Path(os.environ.get("SIDERELAY_IPA_INBOX_DIR", Path(root) / "IPA-Inbox"))
+    folder = Path(os.environ.get("TAILSCALERELAY_IPA_INBOX_DIR", Path(root) / "IPA-Inbox"))
     rows = db.execute("""
         SELECT id, path, imported_at
         FROM ipa_packages

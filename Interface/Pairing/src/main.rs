@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use std::{io::{self, Write}, net::{IpAddr, Ipv4Addr}, time::Duration};
 use tokio::net::TcpListener;
 
-const HOST: &str = "SideRelay";
+const HOST: &str = "TailscaleRelay";
 const SERVICE: &str = "com.apple.internal.dt.coredevice.untrusted.tunnelservice";
 type Result<T> = std::result::Result<T, &'static str>;
 
@@ -99,7 +99,7 @@ async fn wifi(local: Ipv4Addr, probe: bool) -> Result<()> {
     let records = identity.mdns_txt_records(identifier);
     let properties: Vec<_> = records.iter().map(|(key, value)| (key.as_str(), value.as_str())).collect();
     let service = ServiceInfo::new(PAIRABLE_HOST_SERVICE_TYPE, identifier,
-        &format!("siderelay-{}.local.", identifier.get(..8).unwrap_or(identifier)), IpAddr::V4(local), port,
+        &format!("tailscalerelay-{}.local.", identifier.get(..8).unwrap_or(identifier)), IpAddr::V4(local), port,
         &properties[..]).map_err(|_| "wifiUnavailable")?;
     let name = service.get_fullname().to_owned();
     daemon.register(service).map_err(|_| "wifiUnavailable")?;
@@ -119,7 +119,7 @@ async fn wifi(local: Ipv4Addr, probe: bool) -> Result<()> {
 async fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     match args.as_slice() {
-        [_, mode, id, label] if matches!(mode.as_str(), "usb" | "usb-simple") && label.starts_with("SideRelay-") && label.len() <= 30 =>
+        [_, mode, id, label] if matches!(mode.as_str(), "usb" | "usb-simple") && label.starts_with("TailscaleRelay-") && label.len() <= 30 =>
             usb(id, label, false, mode == "usb-simple").await,
         [_, mode, id] if mode == "probe-usb" => usb(id, HOST, true, true).await,
         [_, mode, address] if mode == "wifi" || mode == "probe-wifi" =>
