@@ -4,7 +4,6 @@ import os
 from pathlib import Path, PurePosixPath
 import plistlib
 import re
-import shutil
 import stat
 import struct
 import subprocess
@@ -14,7 +13,6 @@ from .IPAComponents import EXECUTABLE, validate_ios_binary
 
 
 PLIST_LIMIT = 2 * 1024 * 1024
-ASSET_CATALOGUE_LIMIT = 64 * 1024 * 1024
 PNG_HEADER = b"\x89PNG\r\n\x1a\n"
 
 
@@ -164,35 +162,6 @@ def png_icon_preview(data, workspace):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
     if result.returncode == 0 and png.is_file():
         return png.read_bytes()
-    return None
-
-
-def tv_icon_preview(archive, prefix, metadata, workspace):
-    icons = metadata.get("CFBundleIcons")
-    name = icons.get("CFBundlePrimaryIcon") if isinstance(icons, dict) else None
-    if isinstance(name, dict):
-        name = name.get("CFBundleIconName")
-    if not isinstance(name, str) or not 0 < len(name) <= 255 or not name.isprintable():
-        return None
-
-    identity_helper = os.environ.get("TAILSCALERELAY_IDENTITY_HELPER")
-    executable_dir = (Path(identity_helper).parent if identity_helper else
-                      Path(__file__).resolve().parents[1] / "TailscaleRelay.app/Contents/MacOS")
-    if not os.access(helper, os.X_OK):
-        return None
-
-    try:
-        entry = archive.getinfo(prefix + "Assets.car")
-        if not 0 < entry.file_size <= ASSET_CATALOGUE_LIMIT or stat.S_ISLNK(entry.external_attr >> 16):
-            return None
-        path = workspace / "Assets.car"
-        with archive.open(entry) as source, path.open("wb") as output:
-            shutil.copyfileobj(source, output)
-        result = subprocess.run([str(helper), str(path), name], capture_output=True, timeout=5)
-    except (KeyError, OSError, subprocess.SubprocessError):
-        return None
-    if result.returncode == 0 and result.stdout.startswith(PNG_HEADER):
-        return result.stdout
     return None
 
 

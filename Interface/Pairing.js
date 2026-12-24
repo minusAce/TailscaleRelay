@@ -24,6 +24,7 @@
         timedOut: ["Pairing timed out", "Unlock the iPhone and try again. For Wi-Fi, select TailscaleRelay under Developer Mode when it appears."],
         invalidSelection: ["Choose a valid iPhone address", "Select an available connection or enter its IPv4 address (for example, 100.x.y.z)."],
         verifyFailed: ["Paired. Connection check failed.", "Keep the iPhone unlocked. Check the address below and click Retry Connection. You don’t need a new pairing code."],
+        portRefused: ["Paired. Port 49152 was refused.", "Toggle Tailscale or Airplane Mode off and back on on your iPhone, then retry. If that doesn’t work, reboot the iPhone."],
         unreachable: ["Paired. The iPhone isn’t reachable at that address.", "Check that Tailscale is connected on the iPhone and that the IPv4 address is correct, or choose the local network address to finish on LAN."],
         recordRejected: ["The selected iPhone didn’t accept this pairing", "Enter the address of the iPhone you just paired, then retry."],
         tunnelFailed: ["Paired. Couldn’t open the installation connection.", "Keep the iPhone unlocked and connected to Tailscale or local Wi-Fi, then retry."],
@@ -217,7 +218,7 @@
             const working = Object.hasOwn(progression, stage);
             const choosingAddress = stage === "pairedChooseAddress";
             const success = stage === "added" || stage === "alreadyAdded";
-            const hasRecordError = ["verifyFailed", "addressRequired", "unreachable", "recordRejected", "tunnelFailed"].includes(stage)
+            const hasRecordError = ["verifyFailed", "addressRequired", "portRefused", "unreachable", "recordRejected", "tunnelFailed"].includes(stage)
                 || (stage === "invalidSelection" && hasPairingRecord);
 
             if (choosingAddress) {

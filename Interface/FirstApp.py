@@ -1,6 +1,4 @@
 """Read-only checks for the first installation completed by the setup assistant."""
-from pathlib import Path
-import re
 import time
 import uuid
 

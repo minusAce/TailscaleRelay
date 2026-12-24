@@ -2,11 +2,8 @@
 
 from itertools import zip_longest
 import json
-from pathlib import Path
 import re
-from tempfile import TemporaryDirectory
 
-from .ArchiveIPA import archive, modified_ipa, plist, plugins
 from .IPALibrary import library
 import http.client
 from contextlib import closing
@@ -23,7 +20,6 @@ def engine_request(port, action, values, timeout=30):
     if response.status >= 400:
         raise ValueError(body.decode("utf-8", errors="replace").strip() or f"Engine error {response.status}")
     return json.loads(body) if body else {}
-from .InspectionIPA import package_path
 
 
 def compare_version(left, right):

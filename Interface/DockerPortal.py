@@ -3,11 +3,10 @@
 import base64
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing, contextmanager
+from contextlib import closing
 import hmac
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from io import BytesIO
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -26,7 +25,6 @@ import unicodedata
 import zipfile
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from PIL import Image, ImageOps
 
 from . import ArchiveIPA, Backup, BackupCrypto, IPALibrary, InspectionIPA, DockerPairing, IPAProvisioning, DockerSecurity
 from . import EngineAccess

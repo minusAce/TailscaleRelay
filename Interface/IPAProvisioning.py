@@ -1,7 +1,6 @@
 """Check iOS provisioning profiles and sign a copy with an imported identity."""
 from dataclasses import dataclass
 from datetime import datetime, timezone
-import os
 from pathlib import Path
 import plistlib
 import re

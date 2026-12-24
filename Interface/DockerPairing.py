@@ -55,6 +55,8 @@ def map_register_error(status, body):
         return "recordRejected"
     if "tunnel" in text or "rsd" in text:
         return "tunnelFailed"
+    if "connection refused" in text or "os error 111" in text:
+        return "portRefused"
     if "unreachable" in text or "timed out" in text or "timeout" in text or "refused" in text or "connect" in text:
         return "unreachable"
     return "verifyFailed"
