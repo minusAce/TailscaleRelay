@@ -899,7 +899,7 @@
     navigation();
 
     function attachAnisetteTest() {
-        const input = document.querySelector('input[type="url"][placeholder*="stikstore"], input[type="url"][placeholder*="anisette"]');
+        const input = document.querySelector('input[type="url"][placeholder*="6969"], input[type="url"][placeholder*="stikstore"], input[type="url"][placeholder*="anisette"]');
         if (!input || input.dataset.srAnisetteTest) return;
         const form = input.closest("form");
         if (!form) return;
