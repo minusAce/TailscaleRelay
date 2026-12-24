@@ -51,6 +51,12 @@
         return o;
     }
 
+    function isValidIpv4(value) {
+        const parts = value.split(".");
+        if (parts.length !== 4) return false;
+        return parts.every(part => /^\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255) && value !== "0.0.0.0";
+    }
+
     async function open({ mode, device, addresses = [], address }) {
         if (document.querySelector(".sr-pair-dialog[open]")) return;
         const dialog = node("dialog", "", "sr-pair-dialog");
@@ -143,6 +149,12 @@
                     : "Uses the local Wi-Fi address instead of Tailscale.";
         }
         select.addEventListener("change", updateHint);
+        field.addEventListener("keydown", event => {
+            if (event.key === "Enter" && event.isTrusted && !field.hidden) {
+                event.preventDefault();
+                void run(true);
+            }
+        });
         label.append(select);
         section.append(label, field, hint);
 
@@ -161,6 +173,7 @@
         let closing = false;
         let lastStage = "";
         let lastPeer = "";
+        let hasPairingRecord = false;
 
         const actions = node("div", "", "sr-pair-actions");
         const cancelBtn = button("Cancel", close);
@@ -204,9 +217,11 @@
             const working = Object.hasOwn(progression, stage);
             const choosingAddress = stage === "pairedChooseAddress";
             const success = stage === "added" || stage === "alreadyAdded";
-            const hasRecordError = ["verifyFailed", "addressRequired", "unreachable", "recordRejected", "tunnelFailed", "invalidSelection"].includes(stage);
+            const hasRecordError = ["verifyFailed", "addressRequired", "unreachable", "recordRejected", "tunnelFailed"].includes(stage)
+                || (stage === "invalidSelection" && hasPairingRecord);
 
             if (choosingAddress) {
+                hasPairingRecord = true;
                 title.textContent = "Step 2: Enter Tailscale IP";
                 intro.hidden = true;
                 simplifiedWrap.hidden = true;
@@ -257,7 +272,7 @@
             doneBtn.hidden = !success;
 
             if (success) doneBtn.focus();
-            else if (hasRecordError) retryConnBtn.focus();
+            else if (hasRecordError) (select.value === manualValue ? field : retryConnBtn).focus();
             else if (!working) retryPairBtn.focus();
             else if (stage === "verifying") result.focus();
         }
@@ -276,13 +291,15 @@
             if (isStep2) {
                 if (!select.reportValidity()) return;
                 target = select.value === localValue ? "" : select.value === manualValue ? field.value.trim() : select.value;
-                if (select.value === manualValue && !target) {
-                    field.setCustomValidity("Enter the iPhone’s Tailscale IPv4 address.");
+                if (select.value === manualValue && !isValidIpv4(target)) {
+                    field.setCustomValidity(target ? "Enter a valid IPv4 address (for example, 100.x.y.z)." : "Enter the iPhone’s Tailscale IPv4 address.");
                     field.reportValidity();
                     field.setCustomValidity("");
                     field.focus();
                     return;
                 }
+            } else {
+                hasPairingRecord = false;
             }
             startBtn.disabled = retryPairBtn.disabled = finishPairBtn.disabled = retryConnBtn.disabled = true;
             show({ stage: isStep2 ? "verifying" : "starting" });
