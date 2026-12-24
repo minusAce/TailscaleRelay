@@ -61,7 +61,7 @@ async fn main() {
         std::env::var("TAILSCALERELAY_ANISETTE_URL")
             .ok()
             .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| "https://ani.stikstore.app".to_string())
+            .unwrap_or_else(|| "http://127.0.0.1:6969".to_string())
     });
     info!("Anisette server: {anisette_url}");
 

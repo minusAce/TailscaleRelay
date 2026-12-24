@@ -23,7 +23,7 @@ Open `http://127.0.0.1:18785` (override the port with `TAILSCALERELAY_PORT`).
 
 ## Anisette server
 Both servers are ready out of the box:
-- **Public fallback (default):** `https://ani.stikstore.app`
-- **Local container:** `http://127.0.0.1:6969`
+- **Local container (default):** `http://127.0.0.1:6969`
+- **Public fallback:** `https://ani.stikstore.app`
 
 Switch between them anytime in **Settings → Anisette Server** using the **Use Local Container** / **Use Public Fallback** buttons (and verify with **Test Connection**), or set `TAILSCALERELAY_ANISETTE_URL` in your environment / `compose.yaml`.

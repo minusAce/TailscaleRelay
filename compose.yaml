@@ -8,9 +8,9 @@ services:
     environment:
       TAILSCALERELAY_WEB_PORT: "${TAILSCALERELAY_PORT:-18785}"
       # Default anisette URL (can also be switched live in Settings -> Anisette Server):
-      # - Public fallback (known working): https://ani.stikstore.app
-      # - Local self-hosted container:     http://127.0.0.1:6969
-      TAILSCALERELAY_ANISETTE_URL: "${TAILSCALERELAY_ANISETTE_URL:-https://ani.stikstore.app}"
+      # - Local self-hosted container (default): http://127.0.0.1:6969
+      # - Public fallback:                       https://ani.stikstore.app
+      TAILSCALERELAY_ANISETTE_URL: "${TAILSCALERELAY_ANISETTE_URL:-http://127.0.0.1:6969}"
       # Optional: override the LAN IP advertised for Wi-Fi pairing instead of auto-detecting:
       # TAILSCALERELAY_PAIR_IP: "192.168.1.50"
     volumes:
