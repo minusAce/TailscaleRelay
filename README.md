@@ -9,6 +9,7 @@ A streamlined, self-hosted iOS sideloading portal built for **iPhone**, **widget
 ## Quick start
 ```bash
 docker compose up -d --build
+docker compose exec tailscalerelay cat /var/lib/tailscalerelay-secrets/portal-password; echo
 ```
 
 Open `http://127.0.0.1:18785` (override the port with `TAILSCALERELAY_PORT`).
