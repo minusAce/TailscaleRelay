@@ -1502,7 +1502,7 @@
             if (chemin === "/") titre.querySelector("h1").textContent = "Overview";
             commandes.add(titre);
         }
-        if (actif && chemin === "/" && !sectionApps && !sectionStore) {
+        if (actif && chemin === "/" && !sectionApps) {
             for (const gererApps of main.querySelectorAll('.device-card-footer > a[href^="/devices/"]')) {
                 const carte = gererApps.closest(".device-card");
                 const nom = carte?.querySelector(".device-card-header > .device-name");

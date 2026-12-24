@@ -1,6 +1,7 @@
 (() => {
     const root = document.documentElement;
     root.toggleAttribute("data-sr-web", true);
+    if (!root.dataset.srView) root.dataset.srView = "app";
 
     function node(tag, text = "", css = "") {
         const element = document.createElement(tag);
