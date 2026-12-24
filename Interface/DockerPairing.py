@@ -173,7 +173,7 @@ class PairingSession:
                             break
                         self._record = record
                         self._peer_address = peer
-                    self._register(gen, None)
+                        self._state = {"stage": "pairedChooseAddress", "peerAddress": peer}
                     return
                 if stage == "wifiCode":
                     self._set_state(gen, stage="wifiCode", code=str(event.get("code", "")))
@@ -251,8 +251,7 @@ class PairingSession:
                 return self.start(data)
             self._gen += 1
             gen = self._gen
-            if selected:
-                self._selected_address = selected
+            self._selected_address = selected or None
             self._state = {"stage": "verifying"}
         threading.Thread(target=self._register, args=(gen, selected or None), daemon=True).start()
         return {"stage": "verifying"}

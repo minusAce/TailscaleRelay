@@ -1,34 +1,34 @@
 (() => {
     if (location.origin !== "http://127.0.0.1:18784" && !globalThis.tailscaleRelayWebBridge) return;
     const bridge = globalThis.tailscaleRelayWebBridge ?? window.webkit.messageHandlers.signatureCompte;
-    const request = (action, valeurs = {}) => bridge.postMessage({ action, ...valeurs });
+    const request = (action, values = {}) => bridge.postMessage({ action, ...values });
     const progression = {
         starting: ["Starting pairing…", ""],
         usbConnect: ["Connecting by USB…", "Keep the iPhone unlocked. Tap Trust if the iPhone asks."],
         usbApprove: ["Waiting for your iPhone…", "Tap Trust on the iPhone and enter its passcode if asked."],
         usbConfirm: ["Confirming pairing…", "Keep the iPhone unlocked and connected."],
-        wifiWait: ["Waiting for your iPhone…", "On the iPhone, open Settings → Privacy & Security → Developer Mode and select TailscaleRelay. Both devices must be on the same network."],
+        wifiWait: ["Waiting for your iPhone…", "On the iPhone, open Settings → Privacy & Security → Developer Mode and select TailscaleRelay. Both devices must be on the same local network."],
         wifiConnected: ["iPhone connected", "Getting the pairing code…"],
         wifiCode: ["Enter this code on your iPhone", "Use the code in the pairing prompt on your iPhone."],
-        verifying: ["Verifying the connection…", "Keep the iPhone unlocked until TailscaleRelay confirms it was added."],
+        verifying: ["Finishing pairing…", "Connecting to your iPhone and verifying the pairing. Keep it unlocked."],
     };
-    const erreurs = {
+    const errors = {
         usbDisconnected: ["iPhone disconnected", "Reconnect the USB cable, unlock the iPhone, then try again."],
         usbUnavailable: ["Could not connect over USB", "Reconnect the cable. Keep the iPhone unlocked and tap Trust if prompted."],
         usbTrust: ["TailscaleRelay couldn’t use USB pairing", "Unlock the iPhone, reconnect USB and tap Trust if prompted. Then try again."],
         usbUnsupported: ["Remote pairing is unavailable over USB", "This requires iOS 17.4 or later. On your iPhone, go to Settings → Privacy & Security → Developer Mode, turn it on, then restart and confirm."],
         usbApprovalFailed: ["The iPhone didn’t confirm pairing", "Keep the screen unlocked and accept the Trust prompt if it appears."],
-        wifiUnavailable: ["Could not start Wi-Fi pairing", "Check that TailscaleRelay has Local Network access in System Settings and that both devices are on the same network."],
+        wifiUnavailable: ["Could not start Wi-Fi pairing", "Check that TailscaleRelay has Local Network access and that both devices are on the same network."],
         wifiNoNetwork: ["TailscaleRelay has no local network connection", "Connect this host to the same network as the iPhone, then try again."],
         wifiApprovalFailed: ["The code was not confirmed", "Start again, select TailscaleRelay on your iPhone and enter the new code."],
         timedOut: ["Pairing timed out", "Unlock the iPhone and try again. For Wi-Fi, select TailscaleRelay under Developer Mode when it appears."],
-        invalidSelection: ["Choose a valid iPhone address", "Select an available connection or enter its IPv4 address."],
-        verifyFailed: ["Paired. Connection check failed.", "Keep the iPhone unlocked. Check the selected connection and retry here. You don’t need a new pairing code."],
-        unreachable: ["Paired. The iPhone isn’t reachable.", "Check that Tailscale is connected on the iPhone, or choose its local network address if both devices are on the same network."],
-        recordRejected: ["The selected iPhone didn’t accept this pairing", "Select the address of the iPhone you just paired, then retry the connection."],
-        tunnelFailed: ["Paired. Couldn’t open the installation connection.", "Keep the iPhone unlocked and connected to the selected network, then retry."],
-        addressRequired: ["Paired. Choose an address to finish.", "Select the iPhone’s Tailscale or local network address, then retry the connection."],
-        startFailed: ["TailscaleRelay couldn’t complete pairing", "Try again. If this keeps happening, quit and reopen TailscaleRelay."],
+        invalidSelection: ["Choose a valid iPhone address", "Select an available connection or enter its IPv4 address (for example, 100.x.y.z)."],
+        verifyFailed: ["Paired. Connection check failed.", "Keep the iPhone unlocked. Check the address below and click Retry Connection. You don’t need a new pairing code."],
+        unreachable: ["Paired. The iPhone isn’t reachable at that address.", "Check that Tailscale is connected on the iPhone and that the IPv4 address is correct, or choose the local network address to finish on LAN."],
+        recordRejected: ["The selected iPhone didn’t accept this pairing", "Enter the address of the iPhone you just paired, then retry."],
+        tunnelFailed: ["Paired. Couldn’t open the installation connection.", "Keep the iPhone unlocked and connected to Tailscale or local Wi-Fi, then retry."],
+        addressRequired: ["Paired. Choose an address to finish.", "Enter the iPhone’s Tailscale IPv4 address (or select its local network address) to finish."],
+        startFailed: ["TailscaleRelay couldn’t complete pairing", "Try again. If this keeps happening, check the TailscaleRelay logs."],
     };
 
     function node(tag, text, className) {
@@ -51,175 +51,255 @@
         return o;
     }
 
-    async function open({ mode, device, addresses, address, connection }) {
+    async function open({ mode, device, addresses = [], address }) {
         if (document.querySelector(".sr-pair-dialog[open]")) return;
-        const boite = node("dialog", "", "sr-pair-dialog");
+        const dialog = node("dialog", "", "sr-pair-dialog");
         const name = device?.name;
-        const title = node("h2", name ? `Pair ${nom}` : "Pair an iPhone");
+        const step1Title = name ? `Step 1: Pair ${name}` : "Step 1: Pair on Local Network";
+        const title = node("h2", step1Title);
         title.id = "sr-pair-title";
-        boite.setAttribute("aria-labelledby", title.id);
+        dialog.setAttribute("aria-labelledby", title.id);
+
         const intro = node("p", mode === "usb"
-            ? "Keep the iPhone plugged in and unlocked. Tap Trust if it asks."
-            : "Wi-Fi pairing requires iOS 27 or later. Keep the iPhone unlocked and on the same network as TailscaleRelay.", "sr-pair-intro");
-        const section = node("div", "", "sr-pair-connection");
-        const label = node("label", "Connection after pairing", "form-field");
-        const choix = node("select");
-        choix.required = true;
-        choix.append(option("Select your iPhone…", ""));
-        const text = node("p", "", "sr-pair-hint");
-        const field = node("input");
-        field.type = "text";
-        field.inputMode = "decimal";
-        field.placeholder = "iPhone’s IPv4 address";
-        field.setAttribute("aria-label", "iPhone’s IPv4 address");
-        field.autocomplete = "off";
-        const manuel = "manual";
-        const local = "wifi-source";
-        const config = new Map(addresses.map(e => [e.address, e]));
-        const ordre = connection === "tailscale" ? ["tailscale", "wifi"] : ["wifi", "tailscale"];
-        for (const source of ordre) {
-            const texteMode = source === "tailscale" ? "Tailscale" : "Local network";
-            for (const a of config.values()) {
-                if (a.source === source) choix.append(option(`${texteMode} · ${a.name} · ${a.address}`, a.address));
-            }
-            if (source === "wifi" && mode === "wifi") choix.append(option("Local network · use the address from pairing", local));
-        }
-        choix.append(option("Enter an IP address manually…", manuel));
-        const preferees = addresses.filter(a => a.source === ordre[0]);
-        if (address && config.has(address)) choix.value = address;
-        else if (mode === "usb" && new Set(addresses.map(a => a.name?.replace(/[^a-z0-9]/gi, "").toLowerCase())).size > 1) choix.value = "";
-        else if (preferees.length === 1) choix.value = preferees[0].address;
-        else if (addresses.length === 1) choix.value = addresses[0].address;
-        else if (mode === "wifi" && !addresses.length) choix.value = local;
-        label.append(choix);
-        section.append(label, field, text);
+            ? "Keep the iPhone plugged in and unlocked. Tap Trust if prompted. Once paired, you’ll enter its Tailscale IP in the next step."
+            : "Wi-Fi pairing requires iOS 27 or later. Keep the iPhone unlocked on the same local Wi-Fi network as TailscaleRelay. Once paired, you’ll enter its Tailscale IP in the next step.", "sr-pair-intro");
+
+        const simplifiedWrap = node("label", "", "sr-app-ipa-refresh");
         const simplified = document.createElement("input");
         simplified.type = "checkbox";
         if (mode === "usb") {
-            const option = node("label", "", "sr-app-ipa-refresh");
-            option.append(simplified, "Try simplified USB pairing (Beta)");
-            section.append(option);
+            simplifiedWrap.append(simplified, "Try simplified USB pairing (Beta)");
+        } else {
+            simplifiedWrap.hidden = true;
         }
-        function expliquer() {
-            field.hidden = choix.value !== manuel;
-            const source = config.get(choix.value)?.source;
-            text.textContent = source === "tailscale"
-                ? "For installs away from home. Keep Tailscale connected on your iPhone."
-                : source === "wifi" || choix.value === local
-                    ? "For installs on this local network."
-                    : choix.value === manuel ? "Enter the iPhone’s IPv4 address."
-                    : connection === "tailscale" && !preferees.length
-                        ? "No Tailscale address found. Connect Tailscale on the iPhone, or select a local connection."
-                        : mode === "usb" && !addresses.length
-                            ? "Keep the iPhone on the same local network as TailscaleRelay or connect Tailscale. Scan again to find its address."
-                            : "Choose the connection for the iPhone you’re pairing.";
+
+        // Step 2: Connection / Tailscale IP selector (shown only after local pairing succeeds)
+        const section = node("div", "", "sr-pair-connection");
+        section.hidden = true;
+        const label = node("label", "iPhone address for future connections", "form-field");
+        const select = node("select");
+        select.required = true;
+        const hint = node("p", "", "sr-pair-hint");
+        const field = node("input");
+        field.type = "text";
+        field.inputMode = "decimal";
+        field.placeholder = "Tailscale IPv4 address (e.g. 100.x.y.z)";
+        field.setAttribute("aria-label", "iPhone’s Tailscale IPv4 address");
+        field.autocomplete = "off";
+
+        const manualValue = "manual";
+        const localValue = "wifi-source";
+        let config = new Map();
+        let peerAddress = null;
+
+        function populateAddresses(detectedPeer) {
+            peerAddress = detectedPeer || peerAddress;
+            const prev = select.value;
+            select.replaceChildren();
+            config = new Map(addresses.map(e => [e.address, e]));
+
+            const tailscaleAddrs = [];
+            const wifiAddrs = [];
+            for (const a of config.values()) {
+                if (a.source === "tailscale") tailscaleAddrs.push(a);
+                else if (a.source === "wifi") wifiAddrs.push(a);
+            }
+
+            select.append(option("Enter Tailscale IP manually…", manualValue));
+            for (const a of tailscaleAddrs) {
+                select.append(option(`Tailscale · ${a.name} · ${a.address}`, a.address));
+            }
+            if (mode === "wifi") {
+                const localLabel = peerAddress
+                    ? `Local network · ${peerAddress} (from pairing)`
+                    : "Local network · use the address from pairing";
+                select.append(option(localLabel, localValue));
+            }
+            for (const a of wifiAddrs) {
+                if (a.address !== peerAddress) {
+                    select.append(option(`Local network · ${a.name} · ${a.address}`, a.address));
+                }
+            }
+
+            if (prev && [...select.options].some(o => o.value === prev)) {
+                select.value = prev;
+            } else if (address && config.get(address)?.source === "tailscale") {
+                select.value = address;
+            } else if (tailscaleAddrs.length === 1) {
+                select.value = tailscaleAddrs[0].address;
+            } else {
+                select.value = manualValue;
+            }
+            updateHint();
         }
-        choix.addEventListener("change", expliquer);
-        expliquer();
+
+        function updateHint() {
+            field.hidden = select.value !== manualValue;
+            const source = config.get(select.value)?.source;
+            hint.textContent = source === "tailscale"
+                ? "For remote installs and auto-refresh over Tailscale."
+                : select.value === manualValue
+                    ? "Open the Tailscale app on your iPhone to copy its 100.x.y.z IPv4 address."
+                    : "Uses the local Wi-Fi address instead of Tailscale.";
+        }
+        select.addEventListener("change", updateHint);
+        label.append(select);
+        section.append(label, field, hint);
 
         const result = node("div", "", "sr-pair-result");
         result.setAttribute("role", "status");
         result.tabIndex = -1;
-        const state = node("h3");
+        const stateHeading = node("h3");
         const message = node("p");
         const pin = node("output", "", "sr-pair-code");
         pin.setAttribute("aria-label", "Pairing code");
-        result.append(state, pin, message);
+        result.append(stateHeading, pin, message);
         result.hidden = true;
         pin.hidden = true;
-        let minuterie;
-        let fermeture = false;
-        let dernierEtat = "";
+
+        let timer;
+        let closing = false;
+        let lastStage = "";
+        let lastPeer = "";
+
         const actions = node("div", "", "sr-pair-actions");
-        const quitter = button("Cancel", close);
-        const commencer = button(mode === "usb" ? "Pair via USB" : "Start Wi-Fi Pairing", () => lancer(false), true);
-        const resume = button("Try Again", () => lancer(false), true);
-        const verify = button("Retry Connection", () => lancer(true), true);
-        const finish = button("Done", async () => {
+        const cancelBtn = button("Cancel", close);
+        const startBtn = button(mode === "usb" ? "Pair via USB" : "Start Wi-Fi Pairing", () => run(false), true);
+        const retryPairBtn = button("Try Again", () => run(false), true);
+        const finishPairBtn = button("Finish Pairing", () => run(true), true);
+        const retryConnBtn = button("Retry Connection", () => run(true), true);
+        const doneBtn = button("Done", async () => {
             await close();
             location.reload();
         }, true);
-        resume.hidden = verify.hidden = finish.hidden = true;
-        actions.append(quitter, commencer, resume, verify, finish);
-        boite.append(title, intro, section, result, actions);
-        document.body.append(boite);
-        boite.addEventListener("cancel", event => {
+        retryPairBtn.hidden = finishPairBtn.hidden = retryConnBtn.hidden = doneBtn.hidden = true;
+        actions.append(cancelBtn, startBtn, retryPairBtn, finishPairBtn, retryConnBtn, doneBtn);
+        dialog.append(title, intro, simplifiedWrap, result, section, actions);
+        document.body.append(dialog);
+        dialog.addEventListener("cancel", event => {
             event.preventDefault();
-            if (!quitter.hidden && !quitter.disabled) void close();
+            if (!cancelBtn.hidden && !cancelBtn.disabled) void close();
         });
-        boite.showModal();
+        dialog.showModal();
 
         async function close() {
-            if (fermeture) return;
-            fermeture = true;
-            clearTimeout(minuterie);
-            quitter.disabled = true;
+            if (closing) return;
+            closing = true;
+            clearTimeout(timer);
+            cancelBtn.disabled = true;
             try { await request("closePairing"); }
             catch { /* The helper stops if the app closes, and has its own timeout. */ }
-            boite.close();
-            boite.remove();
+            dialog.close();
+            dialog.remove();
         }
 
         function show(data) {
-            if (fermeture || !boite.isConnected) return;
+            if (closing || !dialog.isConnected) return;
             const stage = data?.stage;
-            if (stage === dernierEtat) return;
-            dernierEtat = stage;
-            const enCours = Object.hasOwn(progression, stage);
-            const succes = stage === "added" || stage === "alreadyAdded";
-            const avecCle = ["verifyFailed", "addressRequired", "unreachable", "recordRejected", "tunnelFailed"].includes(stage);
-            const messages = succes
+            const peer = data?.peerAddress || "";
+            if (stage === lastStage && peer === lastPeer) return;
+            lastStage = stage;
+            lastPeer = peer;
+
+            const working = Object.hasOwn(progression, stage);
+            const choosingAddress = stage === "pairedChooseAddress";
+            const success = stage === "added" || stage === "alreadyAdded";
+            const hasRecordError = ["verifyFailed", "addressRequired", "unreachable", "recordRejected", "tunnelFailed", "invalidSelection"].includes(stage);
+
+            if (choosingAddress) {
+                title.textContent = "Step 2: Enter Tailscale IP";
+                intro.hidden = true;
+                simplifiedWrap.hidden = true;
+                populateAddresses(peer);
+                section.hidden = false;
+                result.hidden = false;
+                result.dataset.state = "success";
+                stateHeading.textContent = "Paired over local network";
+                message.textContent = "Enter your iPhone’s Tailscale IPv4 address below to finish pairing.";
+                pin.hidden = true;
+                pin.textContent = "";
+                cancelBtn.hidden = false;
+                cancelBtn.textContent = "Cancel";
+                startBtn.hidden = retryPairBtn.hidden = retryConnBtn.hidden = doneBtn.hidden = true;
+                finishPairBtn.hidden = false;
+                if (select.value === manualValue) field.focus();
+                else finishPairBtn.focus();
+                return;
+            }
+
+            if (hasRecordError) {
+                title.textContent = "Step 2: Enter Tailscale IP";
+                populateAddresses(peer);
+            } else if (!working && !success) {
+                title.textContent = step1Title;
+            }
+
+            const messages = success
                 ? [stage === "added" ? "iPhone added" : "iPhone already added", "You’ll find it under My Devices."]
-                : progression[stage] || erreurs[stage] || erreurs.startFailed;
+                : progression[stage] || errors[stage] || errors.startFailed;
+
             result.hidden = false;
-            result.dataset.state = enCours ? "working" : succes ? "success" : "error";
-            state.textContent = messages[0];
+            result.dataset.state = working ? "working" : success ? "success" : "error";
+            stateHeading.textContent = messages[0];
             message.textContent = messages[1];
             pin.hidden = stage !== "wifiCode";
             pin.textContent = stage === "wifiCode" ? data.code : "";
-            section.hidden = enCours || succes;
-            intro.hidden = enCours || succes;
-            quitter.hidden = succes || stage === "verifying";
-            quitter.textContent = enCours ? "Cancel" : "Close";
-            commencer.hidden = true;
-            resume.hidden = enCours || succes || avecCle;
-            verify.hidden = !avecCle;
-            finish.hidden = !succes;
-            if (succes) finish.focus();
-            else if (!enCours) (avecCle ? verify : resume).focus();
+
+            intro.hidden = working || success || hasRecordError;
+            simplifiedWrap.hidden = mode !== "usb" || working || success || hasRecordError;
+            section.hidden = !hasRecordError;
+            cancelBtn.hidden = success || stage === "verifying";
+            cancelBtn.textContent = working ? "Cancel" : "Close";
+            startBtn.hidden = true;
+            finishPairBtn.hidden = true;
+            retryPairBtn.hidden = working || success || hasRecordError;
+            retryConnBtn.hidden = !hasRecordError;
+            doneBtn.hidden = !success;
+
+            if (success) doneBtn.focus();
+            else if (hasRecordError) retryConnBtn.focus();
+            else if (!working) retryPairBtn.focus();
             else if (stage === "verifying") result.focus();
         }
 
-        async function suivre() {
+        async function poll() {
             try {
                 const state = await request("pairingStatus");
-                if (fermeture) return;
+                if (closing) return;
                 show(state);
-                if (Object.hasOwn(progression, state.stage)) minuterie = setTimeout(suivre, 450);
+                if (Object.hasOwn(progression, state.stage)) timer = setTimeout(poll, 450);
             } catch { show({ stage: "startFailed" }); }
         }
 
-        async function lancer(reessai) {
-            if (!choix.reportValidity()) return;
-            const address = choix.value === local ? "" : choix.value === manuel ? field.value.trim() : choix.value;
-            if (choix.value === manuel && !address) {
-                field.setCustomValidity("Enter the iPhone’s IPv4 address.");
-                field.reportValidity();
-                field.setCustomValidity("");
-                field.focus();
-                return;
+        async function run(isStep2) {
+            let target = "";
+            if (isStep2) {
+                if (!select.reportValidity()) return;
+                target = select.value === localValue ? "" : select.value === manualValue ? field.value.trim() : select.value;
+                if (select.value === manualValue && !target) {
+                    field.setCustomValidity("Enter the iPhone’s Tailscale IPv4 address.");
+                    field.reportValidity();
+                    field.setCustomValidity("");
+                    field.focus();
+                    return;
+                }
             }
-            commencer.disabled = resume.disabled = verify.disabled = true;
-            show({ stage: reessai ? "verifying" : "starting" });
+            startBtn.disabled = retryPairBtn.disabled = finishPairBtn.disabled = retryConnBtn.disabled = true;
+            show({ stage: isStep2 ? "verifying" : "starting" });
             try {
-                const state = await request(reessai ? "retryPairing" : "startPairing", {
-                    address, mode, device: device?.id || "", simplifiedUSB: simplified.checked ? "1" : "0",
+                const state = await request(isStep2 ? "retryPairing" : "startPairing", {
+                    address: target,
+                    mode,
+                    device: device?.id || "",
+                    simplifiedUSB: simplified.checked ? "1" : "0",
                 });
-                if (fermeture) return;
+                if (closing) return;
                 show(state);
-                if (Object.hasOwn(progression, state.stage)) minuterie = setTimeout(suivre, 350);
+                if (Object.hasOwn(progression, state.stage)) timer = setTimeout(poll, 350);
             } catch { show({ stage: "startFailed" }); }
-            finally { commencer.disabled = resume.disabled = verify.disabled = false; }
+            finally {
+                startBtn.disabled = retryPairBtn.disabled = finishPairBtn.disabled = retryConnBtn.disabled = false;
+            }
         }
     }
 
