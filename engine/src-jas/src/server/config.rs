@@ -59,7 +59,7 @@ impl Default for ServerConfig {
 impl Default for StorageConfig {
     fn default() -> Self {
         Self {
-            database_path: "jas.db".into(),
+            database_path: "tailscalerelay.db".into(),
             ipa_dir: "ipas".into(),
         }
     }
