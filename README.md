@@ -3,7 +3,6 @@
 A streamlined, self-hosted iOS sideloading portal built for **iPhone**, **widgets**, **built-in device pairing**, and **remote Tailscale auto-refreshing**.
 
 ## What's included
-- **iPhone-only focus:** Companion app, LiveContainer, Apple TV, Store, and Mac-only files removed.
 - **Widget App Group support:** Automatically injects `ALTAppGroups` into `Info.plist` for every non-tvOS signed app and extension. *(Keep **Use Main Profile** off when installing apps with widgets.)*
 - **Built-in device pairing:** Uses the vendored `tailscalerelay-pair` helper (`Interface/Pairing`) for USB and Wi-Fi Remote Pairing directly inside the app.
 
