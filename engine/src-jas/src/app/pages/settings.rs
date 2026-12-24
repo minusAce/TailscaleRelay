@@ -173,7 +173,7 @@ pub fn Settings() -> impl IntoView {
                                                     <input
                                                         type="url"
                                                         required
-                                                        placeholder="http://127.0.0.1:6969"
+                                                        placeholder="https://new.ani.sidestore.io"
                                                         prop:value=anisette_input
                                                         on:input=move |e| {
                                                             anisette_input.set(event_target_value(&e))
@@ -204,11 +204,11 @@ pub fn Settings() -> impl IntoView {
                                                     class="btn btn-secondary"
                                                     prop:disabled=anisette_saving
                                                     on:click=move |_| {
-                                                        anisette_input.set("https://ani.stikstore.app".to_string());
+                                                        anisette_input.set("https://new.ani.sidestore.io".to_string());
                                                         anisette_saving.set(true);
                                                         anisette_msg.set(None);
                                                         leptos::task::spawn_local(async move {
-                                                            let result = set_anisette_url("https://ani.stikstore.app".to_string()).await.map_err(|e| e.to_string());
+                                                            let result = set_anisette_url("https://new.ani.sidestore.io".to_string()).await.map_err(|e| e.to_string());
                                                             anisette_msg.set(Some(result));
                                                             anisette_saving.set(false);
                                                         });
@@ -219,7 +219,7 @@ pub fn Settings() -> impl IntoView {
                                             </div>
                                             <p class="hint">
                                                 "Local container: " <code>"http://127.0.0.1:6969"</code>
-                                                " · Fallback: " <code>"https://ani.stikstore.app"</code>
+                                                " · Fallback: " <code>"https://new.ani.sidestore.io"</code>
                                             </p>
                                             <button
                                                 type="submit"

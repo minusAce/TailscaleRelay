@@ -118,6 +118,72 @@ pub struct SignedIpa {
     pub signature: InstalledSignature,
 }
 
+async fn find_rppairing_client(
+    device_ip: &str,
+) -> anyhow::Result<RemotePairingClient<RpPairingSocket<tokio::net::TcpStream>>> {
+    info!("Connecting to RPPairing at {device_ip}:49152");
+    let first = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        tokio::net::TcpStream::connect((device_ip, 49152u16)),
+    )
+    .await
+    .map_err(|_| PairingUnreachable(format!("TCP connect to {device_ip}:49152 timed out")))?;
+
+    match first {
+        Ok(stream) => {
+            let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), "jas");
+            if rpc.attempt_pair_verify().await.is_ok() {
+                return Ok(rpc);
+            }
+            info!("Port 49152 accepted TCP on {device_ip} but did not complete RPPairing; scanning fallback ports");
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {
+            info!("Port 49152 refused on {device_ip}; scanning fallback ports 49153..=65535");
+        }
+        Err(e) => {
+            return Err(PairingUnreachable(format!("TCP connect to {device_ip}:49152 failed: {e}")).into());
+        }
+    }
+
+    const BATCH: usize = 32;
+    let ports: Vec<u16> = (49153u16..=65535u16).collect();
+    for chunk in ports.chunks(BATCH) {
+        let mut set = tokio::task::JoinSet::new();
+        for &port in chunk {
+            let ip = device_ip.to_string();
+            set.spawn(async move {
+                let stream = tokio::time::timeout(
+                    std::time::Duration::from_millis(400),
+                    tokio::net::TcpStream::connect((ip.as_str(), port)),
+                )
+                .await
+                .ok()?
+                .ok()?;
+                Some((port, stream))
+            });
+        }
+        while let Some(res) = set.join_next().await {
+            if let Ok(Some((port, stream))) = res {
+                let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), "jas");
+                let ok = tokio::time::timeout(
+                    std::time::Duration::from_secs(5),
+                    rpc.attempt_pair_verify(),
+                )
+                .await;
+                if matches!(ok, Ok(Ok(_))) {
+                    info!("Found RPPairing listener at {device_ip}:{port}");
+                    return Ok(rpc);
+                }
+            }
+        }
+    }
+
+    Err(PairingUnreachable(format!(
+        "TCP connect to {device_ip}:49152 failed: Connection refused (no fallback Remote Pairing port answered)"
+    ))
+    .into())
+}
+
 async fn open_cdtunnel(
     device_ip: &str,
     pairing_bytes: &[u8],
@@ -125,21 +191,7 @@ async fn open_cdtunnel(
     let mut rpf = RpPairingFile::from_bytes(pairing_bytes)
         .map_err(|e| anyhow::anyhow!("Invalid pairing file: {e:?}"))?;
 
-    info!("Connecting to RPPairing at {device_ip}:49152");
-    let stream = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        tokio::net::TcpStream::connect((device_ip, 49152u16)),
-    )
-    .await
-    .map_err(|_| PairingUnreachable(format!("TCP connect to {device_ip}:49152 timed out")))?
-    .map_err(|e| PairingUnreachable(format!("TCP connect to {device_ip}:49152 failed: {e}")))?;
-
-    let socket = RpPairingSocket::new(stream);
-    let mut rpc = RemotePairingClient::new(socket, "jas");
-
-    rpc.attempt_pair_verify()
-        .await
-        .map_err(|e| anyhow::anyhow!("RPPairing handshake failed: {e:?}"))?;
+    let mut rpc = find_rppairing_client(device_ip).await?;
     rpc.validate_pairing(&mut rpf).await.map_err(|e| {
         anyhow::anyhow!("RPPairing verification failed (wrong pairing file?): {e:?}")
     })?;

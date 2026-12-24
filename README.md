@@ -23,8 +23,8 @@ Open `http://127.0.0.1:18785` (override the port with `TAILSCALERELAY_PORT`).
 - **Remote installs & auto-refresh:** Once paired, Tailscale handles all remote re-signing and auto-refresh over the device's `100.x.y.z` address.
 
 ## Anisette server
-Both servers are ready out of the box:
-- **Local container (default):** `http://127.0.0.1:6969`
-- **Public fallback:** `https://ani.stikstore.app`
+- **Mac-based public server (default):** `https://new.ani.sidestore.io`
+- **Other working options:** `https://mac-ani.jkcoxson.com`, `https://ani.stikstore.app`
+- **Optional local container (`http://127.0.0.1:6969`):** Disabled by default under the `local-anisette` Compose profile because Apple currently rejects Android-ADI `dadoum/anisette-v3-server` provisioning with HTTP 401. Start it only if needed with `docker compose --profile local-anisette up -d`.
 
-Switch between them anytime in **Settings → Anisette Server** using the **Use Local Container** / **Use Public Fallback** buttons (and verify with **Test Connection**), or set `TAILSCALERELAY_ANISETTE_URL` in your environment / `compose.yaml`.
+Switch servers anytime in **Settings → Anisette Server** (and verify with **Test Connection**), or set `TAILSCALERELAY_ANISETTE_URL` in your environment / `compose.yaml`.

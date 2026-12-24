@@ -8,9 +8,10 @@ services:
     environment:
       TAILSCALERELAY_WEB_PORT: "${TAILSCALERELAY_PORT:-18785}"
       # Default anisette URL (can also be switched live in Settings -> Anisette Server):
-      # - Local self-hosted container (default): http://127.0.0.1:6969
-      # - Public fallback:                       https://ani.stikstore.app
-      TAILSCALERELAY_ANISETTE_URL: "${TAILSCALERELAY_ANISETTE_URL:-http://127.0.0.1:6969}"
+      # - Mac-based public server (default): https://new.ani.sidestore.io
+      # - Other options: https://ani.stikstore.app, https://mac-ani.jkcoxson.com
+      # - Optional local container (see profile below): http://127.0.0.1:6969
+      TAILSCALERELAY_ANISETTE_URL: "${TAILSCALERELAY_ANISETTE_URL:-https://new.ani.sidestore.io}"
       # Optional: override the LAN IP advertised for Wi-Fi pairing instead of auto-detecting:
       # TAILSCALERELAY_PAIR_IP: "192.168.1.50"
     volumes:
@@ -30,6 +31,7 @@ services:
 
   anisette:
     image: dadoum/anisette-v3-server:latest
+    profiles: ["local-anisette"]
     restart: unless-stopped
     network_mode: host
     volumes:
